@@ -421,6 +421,8 @@ a.pie-dato:hover{border-color:var(--acento)}
 .barra-descuento b{font-size:17px;font-weight:900;letter-spacing:.04em}
 .barra-descuento .pct{background:#fff;color:#E3121B;border-radius:999px;padding:3px 10px;font-weight:900}
 .barra-descuento a{color:#fff;background:#0B0B0C;border:1px solid #fff;border-radius:999px;padding:5px 12px;text-decoration:none;font-weight:800;white-space:nowrap}
+.aviso-cierre{background:rgba(242,153,74,.12);border:1px solid rgba(242,153,74,.45);color:#F7C08A;border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0 8px}
+.link-wa{display:inline-block;margin-top:6px;color:#3DDC84;font-weight:700;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -575,7 +577,8 @@ const NEGOCIO = {
 
   /* @@DELIVERY-KM — cálculo del delivery por distancia */
   local: { lat: 18.5253433, lng: -69.8228972 },  // @@UBICACION-LOCAL  Jireh Sushi (Google Maps), cerca de la bomba Credigas, Carr. Mella
-  ultimoPedidoAntes: 30,   // @@ULTIMO-PEDIDO: minutos antes de cerrar en que se deja de recibir pedidos (cierra 8:00 → último pedido 7:30)
+  ultimoPedidoAntes: 5,    // @@ULTIMO-PEDIDO: minutos antes de cerrar en que se deja de recibir pedidos (cierra 8:00 → último pedido 7:55)
+  avisoCierre: 20,         // minutos antes del último pedido en que se le avisa al cliente "la tienda está por cerrar"
   deliveryPorKm: 30,       // RD$ por cada kilómetro (desde 1 km)
   deliveryMinimo: 50,      // @@DELIVERY-CERCA: menos de 1 km (se muestra en metros) = RD$ 50
   deliveryDesde1km: 100,   // de 1 km en adelante: mínimo RD$ 100 (y RD$ 30 por km si sale más)
@@ -1379,6 +1382,7 @@ function htmlDatos(){
         <div class="linea"><span>Delivery${ubic && !ubic.lejos ? ` (${distTexto(ubic.km)})` : ""}</span><span>${ubic && !ubic.lejos ? dinero(ubic.costo) : "Por confirmar"}</span></div>` : ""}
         <div class="total-linea" style="border:none;padding:0;margin:0"><span>Total</span><span class="precio">${dinero(totalConDelivery())}</span></div>
       </div>
+      ${porCerrar() ? `<div class="aviso-cierre">⏰ <b>La tienda está por cerrar.</b> Envía tu pedido antes de las ${horaBonita(horaUltimoPedido())}.</div>` : ""}
       <div class="error" id="f-error" role="alert"></div>
       ${modo === "local" && NEGOCIO.panelDemo ? `<button class="btn-acento" data-acc="cocina" style="height:54px;width:100%">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 9.18 0A4 4 0 0 1 18 13.87V21H6z"/><path d="M6 17h12"/></svg>
@@ -1414,9 +1418,9 @@ function actualizarCarrito(){
   $("#barra-total").textContent = dinero(totalDinero());
   if (!carrito.length && vistaCarrito !== "enviado" && vistaCarrito !== "registrado") vistaCarrito = "lista";
   [$("#carrito-lateral"), $("#carrito-movil")].forEach(el => {
-    const e = el.querySelector("#f-error"), msg = e ? e.textContent : "";   // el aviso de error no se borra si la pantalla se actualiza sola
+    const e = el.querySelector("#f-error"), msg = e ? e.innerHTML : "";   // el aviso de error no se borra si la pantalla se actualiza sola
     el.innerHTML = htmlCarrito();
-    const e2 = el.querySelector("#f-error"); if (msg && e2 && !e2.textContent) e2.textContent = msg;
+    const e2 = el.querySelector("#f-error"); if (msg && e2 && !e2.textContent) e2.innerHTML = msg;   // innerHTML: puede traer el enlace de WhatsApp
   });
   document.querySelectorAll("#carrito-lateral .solo-movil").forEach(b => b.remove());
 }
@@ -1424,7 +1428,12 @@ function actualizarCarrito(){
 function validar(raiz, paraCocina){
   if (cerradoHoy()) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = "Por hoy ya cerramos y no estamos recibiendo pedidos. " + textoCierre(); return null; }   // @@CERRAR-HOY
   const nombrePrueba = ((raiz.querySelector("#f-nombre") || {}).value || "").toLowerCase().includes("kenmake");   // las pruebas de Kengis pasan a cualquier hora
-  if (!aceptaPedidos() && !paraCocina && !nombrePrueba) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = textoNoPedidos(); return null; }   // @@ULTIMO-PEDIDO
+  if (!aceptaPedidos() && !paraCocina && !nombrePrueba) {
+    const e = raiz.querySelector("#f-error");
+    // Si la tienda sigue abierta (se pasó de la hora del último pedido mientras pedía), puede escribirle al dueño para que se lo termine
+    if (e) e.innerHTML = esc(textoNoPedidos()) + (estaAbierto() && !cerradoHoy() ? `<br><a class="link-wa" href="https://api.whatsapp.com/send?phone=${NEGOCIO.whatsapp}&text=${encodeURIComponent("Hola, estaba haciendo mi pedido en la web y se pasó la hora. ¿Me lo pueden tomar?")}" target="_blank" rel="noopener">¿Estabas pidiendo? Escríbenos por WhatsApp y te lo terminamos →</a>` : "");
+    return null;
+  }   // @@ULTIMO-PEDIDO
   leerDatos(raiz);
   const d = datosGuardados, err = raiz.querySelector("#f-error");
   if (d.nombre.trim().length < 2) { err.textContent = "Escribe tu nombre para el pedido."; raiz.querySelector("#f-nombre").focus(); return null; }
@@ -1777,9 +1786,11 @@ function aceptaPedidos(){
   const ahora = new Date(), m = ahora.getHours() * 60 + ahora.getMinutes(), c = minutosDe(cierreDe(ahora.getDay()));
   return ((c - m + 1440) % 1440) > (NEGOCIO.ultimoPedidoAntes || 0);
 }
+function minutosParaUltimo(){ const ahora = new Date(), m = ahora.getHours() * 60 + ahora.getMinutes(), c = minutosDe(cierreDe(ahora.getDay())); return ((c - m + 1440) % 1440) - (NEGOCIO.ultimoPedidoAntes || 0); }
+function porCerrar(){ return aceptaPedidos() && !cerradoHoy() && minutosParaUltimo() <= (NEGOCIO.avisoCierre || 20); }   // @@AVISO-CIERRE
 function textoNoPedidos(){
   if (cerradoHoy()) return textoCierre();
-  if (estaAbierto()) return `Ya no estamos recibiendo pedidos por hoy (el último es ${aLas(horaBonita(horaUltimoPedido()))}). ¡Te esperamos mañana!`;
+  if (estaAbierto()) return `Ya no estamos recibiendo pedidos por hoy (el último es ${aLas(horaBonita(horaUltimoPedido()))}). ¡Te esperamos ${proximoDia()}!`;
   const d = proximoDia();
   return `Ahora estamos cerrados. Recibimos pedidos ${d === "hoy" ? "hoy" : d} desde ${aLas(horaBonita(abreProximo())).replace(/^a la(s)? /, "la$1 ")}.`;
 }
@@ -1862,6 +1873,14 @@ actualizarCarrito();
 /* @@CATEGORIA-PORTADA: si viene de una categoría de la portada (menu/#cajas), la abre directo */
 function irACategoriaDeLaPortada(){
   const id = decodeURIComponent((location.hash || "").slice(1)); if (!id) return;
+  if (id.startsWith("p-")) {   // @@FAVORITOS: desde la portada se abre un producto directo (#p-new-mix-16)
+    const pid = id.slice(2), tarjeta = document.querySelector(`.producto[data-id="${CSS.escape(pid)}"]`);
+    if (!PRODUCTOS[pid] || !tarjeta) return;
+    history.replaceState(null, "", location.pathname);   // que no se vuelva a abrir al recargar
+    const sec = tarjeta.closest(".seccion"); if (sec) { marcarPestana(sec.id); scrollPorClic = true; tarjeta.scrollIntoView({ block: "center" }); setTimeout(() => scrollPorClic = false, 400); }
+    setTimeout(() => abrirDetalle(pid), 350);
+    return;
+  }
   const sec = document.getElementById(id); if (!sec || !sec.classList.contains("seccion")) return;
   const ir = () => { marcarPestana(id); scrollPorClic = true; sec.scrollIntoView({ block: "start" }); setTimeout(() => scrollPorClic = false, 400); };
   setTimeout(ir, 60); setTimeout(ir, 700); setTimeout(ir, 1500);   // varias veces: las fotos de arriba pueden mover la página mientras cargan

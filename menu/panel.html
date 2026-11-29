@@ -124,6 +124,7 @@ input{width:100%;height:54px;border-radius:14px;border:1px solid var(--borde);ba
 .adm-precio{display:flex;gap:6px;align-items:center;flex:none}.adm-precio input{width:86px;min-height:40px;padding:0 8px;text-align:right}
 .adm-editar{padding:10px 12px 14px;border-bottom:1px solid #222;display:flex;flex-direction:column;gap:8px}.adm-editar label,.adm-campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#B5B1AD;margin-bottom:8px}
 .adm-editar textarea{width:100%;font:inherit;padding:10px;border-radius:12px;background:#111;color:inherit;border:1px solid #333}
+.fila-fav{display:flex;align-items:center;gap:10px}.fila-fav>span:first-of-type{flex:1}.mini-fav{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;background:#111}
 .adm-secs{display:flex;flex-wrap:wrap;gap:8px}.adm-secs label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #333;border-radius:999px;font-size:14px}
 .chico.cerrado{background:#3A0F0F;border-color:#8A2A2A;color:#FF9A9A}
 .banda-break.banda-cierre{background:#3A0F0F;border-color:#8A2A2A;color:#FFB4B4}.banda-break.banda-cierre small{color:#F2B8B8}.banda-break.banda-cierre button{border-color:#8A2A2A;background:#1F0707;color:#FFB4B4}
@@ -244,7 +245,7 @@ async function cargarMenuAdmin(){
   const a = txt.indexOf("const CAMBIO_PROTEINA"), b = txt.indexOf("/* Ilustraciones");
   const { MENU } = new Function(txt.slice(a, b) + "\nreturn { MENU };")();
   return MENU.map(sec => ({ id: sec.id, nombre: sec.nombre, items: sec.grupos.flatMap(g => g.items).filter(p => !p.oculto && !p.salsa && p.precio != null)
-    .map(p => ({ id: p.id, nombre: p.nombre, desc: p.desc || "", precio: p.precio })) })).filter(s => s.items.length);
+    .map(p => ({ id: p.id, nombre: p.nombre, desc: p.desc || "", precio: p.precio, img: p.img || "" })) })).filter(s => s.items.length);
 }
 const HORARIO_NORMAL = { abre: "13:00", cierra: "20:00" };   // igual que en menu/index.html (@@HORARIO)
 const horarioDeHoy = () => horarioHoy && horarioHoy.dia === diaDeHoy() ? horarioHoy : null;
@@ -646,7 +647,7 @@ function pintarPedido(p){
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         <h1 style="margin:0;font-size:26px">#${esc(p.codigo)}</h1><span class="est ${p.estado}">${ESTADOS[p.estado] || p.estado}</span></div>
       <div class="fila"><span>Cliente</span><span>${esc(p.nombre)}</span></div>
-      <div class="fila"><span>Teléfono</span><span>${esc(p.tel)}</span></div>
+      <div class="fila"><span>Teléfono</span><span>${esc(telBonito(p.tel))}</span></div>
       <div class="fila"><span>Tipo</span><span>${entrega ? "🛵 Delivery" : "🥡 Para llevar"} · ${hora(p.creado)}</span></div>
       ${entrega ? `<div class="fila"><span>${p.ubic && !p.ubic.aprox ? "Cerca de" : "Dirección"}</span><span>${esc(p.dir)}</span></div>
         ${p.ref ? `<div class="fila"><span>Referencia</span><span>${esc(p.ref)}</span></div>` : ""}
@@ -754,7 +755,7 @@ function pintarEntrega(p){
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         <h1 style="margin:0;font-size:26px">#${esc(p.codigo)}</h1><span class="est ${p.estado}">${ESTADOS[p.estado] || p.estado}</span></div>
       <div class="fila"><span>Cliente</span><span>${esc(p.nombre)}</span></div>
-      <div class="fila"><span>Teléfono</span><span>${esc(p.tel)}</span></div>
+      <div class="fila"><span>Teléfono</span><span>${esc(telBonito(p.tel))}</span></div>
       <div class="fila"><span>${p.ubic && !p.ubic.aprox ? "Cerca de" : "Dirección"}</span><span>${esc(p.dir)}</span></div>
       ${p.ref ? `<div class="fila"><span>Referencia</span><span>${esc(p.ref)}</span></div>` : ""}
       ${p.notas ? `<div class="fila"><span>Notas</span><span>${esc(p.notas)}</span></div>` : ""}
@@ -862,7 +863,7 @@ function pintarRegistroDelivery(){
   const botonP = (k, t) => `<button class="${reg.titulo === t ? "activo" : ""}" data-periodo="${k}">${t}</button>`;
   const fila = p => `<div class="reg-fila"><span><div><b>#${esc(p.codigo)}</b> · ${esc(p.nombre || "")} · ${esc(ESTADO_REG[p.estado] || p.estado)}</div>
       <small>📍 ${esc(p.dir || "Sin dirección")}${p.ref ? " · " + esc(p.ref) : ""}${p.km ? " · " + distTexto(+p.km) : ""}</small>
-      <small>📞 ${esc(p.tel || "")} · ${p.pago === "Transferencia" ? "💳 Transferencia" : "💵 Efectivo"}${p.pagado ? " ✅" : ""}${p.cambio ? " · paga con " + esc(p.cambio) : ""}</small>
+      <small>📞 ${esc(telBonito(p.tel))} · ${p.pago === "Transferencia" ? "💳 Transferencia" : "💵 Efectivo"}${p.pagado ? " ✅" : ""}${p.cambio ? " · paga con " + esc(p.cambio) : ""}</small>
       <small>🕐 Pidió ${hora(p.creado)}${p.salio ? " · salió " + hora(p.salio) : ""}${p.entregado && p.entregado !== true ? " · llegó " + hora(p.entregado) : ""}${p.repartidor ? " · 🛵 " + esc(p.repartidor) : ""}</small>
       ${p.estado === "rechazado" && p.motivo ? `<small style="color:var(--amarillo)">Motivo: ${esc(p.motivo)}</small>` : ""}
       ${mapa(p) ? `<small><a href="${esc(mapa(p))}" target="_blank" rel="noopener" style="color:var(--rojo-claro)">Ver en el mapa</a></small>` : ""}</span>
@@ -930,6 +931,22 @@ function pintarAdmin(){
           <label>Descripción<textarea id="ed-desc" rows="3" maxlength="300">${esc(t.desc || p.desc)}</textarea></label>
           <div class="extra" style="margin:0"><button data-guardar-texto="${esc(p.id)}">Guardar</button>${t.nombre || t.desc ? `<button data-texto-normal="${esc(p.id)}">Volver al original</button>` : ""}<button data-editar="${esc(p.id)}">Cancelar</button></div></div>` : ""}`;
     }).join("")}</div></div>`).join("")}`;
+  } else if (pestAdmin === "favoritos") {
+    /* @@FAVORITOS: los 4 productos de "Los favoritos de la casa" en la portada */
+    const favs = favoritosActuales(), ids = new Set(favs.map(f => f.id)), lleno = favs.length >= MAX_FAVS;
+    cuerpo = `<p class="ayuda">Son los ${MAX_FAVS} productos que salen en la portada, en "Los favoritos de la casa". Cámbialos cuando quieras: se ve al instante.</p>
+      <div class="tarjeta" style="padding:10px 12px">${favs.length ? favs.map((f, i) => `<div class="fila-p fila-fav">
+          <img src="${esc(fotoFav(f.img))}" alt="" class="mini-fav"><span><b>${i + 1}.</b> ${esc(f.nombre)}</span>
+          <span class="adm-precio"><button class="sw" data-fav-subir="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button><button class="sw" data-fav-bajar="${i}" ${i === favs.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button><button class="sw off" data-fav-quitar="${i}">Quitar</button></span></div>`).join("")
+        : `<p class="vacio" style="padding:14px 0">No hay favoritos. Agrega productos abajo.</p>`}
+        ${admin.favoritos ? `<button class="btn borde" data-acc="fav-original" style="margin-top:10px">Volver a los de siempre</button>` : ""}</div>
+      <h2 style="margin:16px 0 6px;font-size:16px">${lleno ? `Ya tienes ${MAX_FAVS}. Quita uno para poner otro.` : `Agregar (te faltan ${MAX_FAVS - favs.length})`}</h2>
+      <input id="buscar-adm" type="search" placeholder="Buscar producto…" value="${esc(buscarAdm)}" style="margin-bottom:6px">
+      ${menuAdmin.map(sec => `<div class="sec-ag"><h2>${esc(sec.nombre)}</h2><div class="lista-p">${sec.items.filter(p => p.img).map(p => {
+        const nom = (textos[p.id] || {}).nombre || p.nombre;
+        return `<div class="fila-p fila-adm fila-fav" data-n="${esc((nom + " " + p.nombre).toLowerCase())}"><img src="${esc(fotoFav(p.img))}" alt="" class="mini-fav" loading="lazy"><span>${esc(nom)}</span>
+          <span class="adm-precio">${ids.has(p.id) ? `<button class="sw" disabled>⭐ Ya está</button>` : `<button class="sw" data-fav-agregar="${esc(p.id)}" ${lleno ? "disabled" : ""}>+ Agregar</button>`}</span></div>`;
+      }).join("")}</div></div>`).join("")}`;
   } else {
     const pr = admin.promo || {}, activa = pr.activo && pr.hasta >= hoyAdm();
     const secs = pr.secciones || [];
@@ -955,7 +972,7 @@ function pintarAdmin(){
   $("#app").innerHTML = `
     <button class="volver" data-acc="ver-pedidos">← Pedidos de hoy</button>
     <div class="cab"><div><h1>⚙️ Administrar</h1><small>Lo que cambies aquí se ve en la página al instante. ${cambiados ? cambiados + " cambio" + (cambiados > 1 ? "s" : "") + " hecho" + (cambiados > 1 ? "s" : "") + "." : ""} Productos nuevos, fotos y diseño: escríbele a Kenmake.</small></div></div>
-    <div class="filtros">${pest("precios", "💲 Precios")}${pest("productos", "🍣 Productos")}${pest("promo", "🔥 Promoción")}</div>
+    <div class="filtros">${pest("precios", "💲 Precios")}${pest("productos", "🍣 Productos")}${pest("promo", "🔥 Promoción")}${pest("favoritos", "⭐ Favoritos")}</div>
     ${cuerpo}`;
   const bq = $("#buscar-adm");
   if (bq) { filtrarAdm(); bq.addEventListener("input", e => { buscarAdm = e.target.value; filtrarAdm(); }); }
@@ -965,6 +982,23 @@ function filtrarAdm(){
   document.querySelectorAll(".fila-adm").forEach(f => f.hidden = !!q && !f.dataset.n.includes(q));
   document.querySelectorAll(".sec-ag").forEach(sc => sc.hidden = ![...sc.querySelectorAll(".fila-adm")].some(f => !f.hidden));
 }
+/* @@FAVORITOS: si el dueño no ha elegido, salen estos (los mismos que trae la portada) */
+const telBonito = t => { const n = String(t || "").replace(/\D/g, ""); return n.length === 10 ? n.slice(0, 3) + "-" + n.slice(3, 6) + "-" + n.slice(6) : String(t || ""); };   // 8498846470 → 849-884-6470
+const MAX_FAVS = 4;
+const FAVS_SIEMPRE = ["new-mix-16", "mix-pollo", "hot-pollo", "cali-pollo"];
+const fotoFav = img => /^https?:|^\//.test(img || "") ? img : (img || "");   // en el panel las fotos van igual que en el menú (fotos/…)
+function productoAdm(id){ for (const sc of menuAdmin || []) { const p = sc.items.find(x => x.id === id); if (p) return p; } return null; }
+function favDe(id){
+  const p = productoAdm(id); if (!p) return null;
+  const t = (admin.textos || {})[id] || {}, desc = (t.desc || p.desc || "").replace(/\s+/g, " ");
+  const corto = desc.split(/[.·(]/)[0].trim();
+  return { id, nombre: t.nombre || p.nombre, img: p.img, desc: corto.length > 60 ? corto.slice(0, 57).trim() + "…" : corto };
+}
+function favoritosActuales(){
+  const lista = Array.isArray(admin.favoritos) ? admin.favoritos : FAVS_SIEMPRE.map(favDe).filter(Boolean);
+  return lista.slice(0, MAX_FAVS);
+}
+const guardarFavs = (lista, ok) => guardarYAvisar(guardarAdmin(["favoritos"], lista), ok);
 const guardarYAvisar = (pr, ok) => pr.then(() => avisar(ok)).catch(e => { console.error(e); avisar("No se pudo guardar. Revisa el internet."); });
 
 function pintarAgotados(){
@@ -1011,7 +1045,7 @@ async function cambiar(p, cambios, cambiosCli, texto){
 }
 /* @@DELIVERY-MSG */
 function mensajeDelivery(p){
-  let m = `🛵 PEDIDO #${p.codigo} · ${p.nombre}\n📞 ${p.tel}\n📍 ${p.dir}${p.ref ? "\nReferencia: " + p.ref : ""}`;
+  let m = `🛵 PEDIDO #${p.codigo} · ${p.nombre}\n📞 ${telBonito(p.tel)}\n📍 ${p.dir}${p.ref ? "\nReferencia: " + p.ref : ""}`;
   if (mapa(p)) m += `\nMapa: ${mapa(p)}`;
   m += "\n\n" + (p.items || []).map(it => `• ${it.cant} x ${it.nombre}` + (it.detalles || []).map(d => "\n   " + d).join("")).join("\n");
   if (p.notas) m += `\nNotas: ${p.notas}`;
@@ -1115,6 +1149,10 @@ document.addEventListener("click", e => {
   }
   if (b.dataset.acc === "archivo-apagar") return guardarYAvisar(guardarAdmin(["apagado"], CLAVE_DESCUENTO), "⛔ Promoción apagada");
   if (b.dataset.acc === "archivo-encender") return guardarYAvisar(guardarAdmin(["apagado"], null), "✅ Promoción encendida otra vez");
+  if (b.dataset.favAgregar) { const f = favDe(b.dataset.favAgregar), l = favoritosActuales(); if (!f || l.length >= MAX_FAVS) return; return guardarFavs([...l, f], "⭐ " + f.nombre + " agregado a favoritos"); }
+  if (b.dataset.favQuitar) { const l = favoritosActuales(), i = +b.dataset.favQuitar; const n = l[i]; l.splice(i, 1); return guardarFavs(l, "Quitado: " + (n ? n.nombre : "")); }
+  if (b.dataset.favSubir || b.dataset.favBajar) { const l = favoritosActuales(), i = +(b.dataset.favSubir || b.dataset.favBajar), j = b.dataset.favSubir ? i - 1 : i + 1; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; return guardarFavs(l, "Orden cambiado"); }
+  if (b.dataset.acc === "fav-original") return guardarFavs(null, "Volvieron los favoritos de siempre");
   if (b.dataset.acc === "promo-quitar") return guardarYAvisar(guardarAdmin(["promo"], null), "Promoción quitada");
   if (b.dataset.acc === "ver-registro") { vista = "registro"; abierto = null; window.scrollTo(0, 0); return pintar(); }
   if (b.dataset.periodo) { const [d, h, t] = periodo(b.dataset.periodo); return cargarRegistro(d, h, t); }

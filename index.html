@@ -128,13 +128,21 @@ section{padding:70px 0}
 .precio b{font-size:34px;font-weight:900;color:var(--rojo-claro)}
 @media (max-width:880px){.promo{grid-template-columns:1fr}.promo img{min-height:200px;max-height:300px;object-fit:contain;background:#0B0B0B}.promo .texto{padding:24px}}
 
-/* Así recibimos tu pedido */
-.pasos-caja{border:1px solid var(--borde);border-radius:22px;padding:28px;display:grid;grid-template-columns:1.1fr repeat(4,1fr);gap:16px;align-items:center;background:var(--tarjeta)}
-.pasos-caja h2{font-size:clamp(26px,3vw,32px);font-weight:800;margin:0;line-height:1.15}
-.paso{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;color:#DDD8D2}
-.paso .ico{width:76px;height:76px;border-radius:50%;background:linear-gradient(180deg,#F02029,#B00C13);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 26px rgba(227,18,27,.3)}
-.paso b{color:#fff}
-@media (max-width:880px){.pasos-caja{grid-template-columns:1fr 1fr}.pasos-caja h2{grid-column:1/-1;text-align:center}}
+/* @@FAVORITOS — "Los favoritos de la casa" (reemplaza "Así recibimos tu pedido") */
+.favs-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+.favs-cab h2{font-size:clamp(28px,3.4vw,38px);font-weight:900;font-style:italic;margin:0;line-height:1.05}
+.favs-cab h2 em{color:var(--rojo-claro);font-style:italic}
+.favs-cab p{margin:6px 0 0;color:#B5B1AD}
+.favs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fav{position:relative;display:flex;flex-direction:column;background:var(--tarjeta);border:1px solid var(--borde);border-radius:20px;overflow:hidden;color:inherit;text-decoration:none;transition:transform .18s,border-color .18s}
+.fav:hover{transform:translateY(-3px);border-color:rgba(227,18,27,.55)}
+.fav img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#0B0B0B}
+.fav .etq{position:absolute;top:10px;left:10px;background:var(--rojo);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:99px}
+.fav .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:3px;flex:1}
+.fav b{font-size:17px;font-weight:800}
+.fav small{color:#B5B1AD;font-size:13px;line-height:1.35}
+.fav .pedir{margin-top:auto;padding-top:10px;color:var(--rojo-claro);font-weight:800;font-size:14px}
+@media (max-width:880px){.favs{grid-template-columns:repeat(2,1fr);gap:10px}.fav b{font-size:15px}.fav small{display:none}.favs-cab{flex-direction:column;align-items:flex-start}}
 
 /* @@NOSOTROS */
 .nosotros .contenedor{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
@@ -243,14 +251,16 @@ footer .contenedor{display:flex;flex-wrap:wrap;justify-content:space-between;gap
   <!-- @@PROMOCIONES — se prende y se apaga abajo en el código, en PROMO (activa: true / false) -->
   <section class="promos" id="promociones" hidden></section>
 
-  <section>
+  <!-- @@FAVORITOS: 4 productos destacados. Cada uno abre ese producto directo en el menú (menu/index.html#p-ID).
+       Para cambiarlos: cambia el ID del enlace, la foto, el nombre y el texto. -->
+  <section id="favoritos">
     <div class="contenedor">
-      <div class="pasos-caja">
-        <h2>Así recibimos<br>tu pedido</h2>
-        <div class="paso"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg></div><span><b>1.</b> Haces tu pedido en la web</span></div>
-        <div class="paso"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H4z"/><path d="M8 20h8M12 16v4"/></svg></div><span><b>2.</b> Lo recibimos al instante en el local</span></div>
-        <div class="paso"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 13h12M7 13a5 5 0 0 1 10 0"/><path d="M5 17h14"/><path d="M12 5v3"/></svg></div><span><b>3.</b> Lo preparamos al momento</span></div>
-        <div class="paso"><div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17h7M4 13h7l2-5h3l2.5 6.5"/></svg></div><span><b>4.</b> Te lo llevamos o pasas a buscarlo</span></div>
+      <div class="favs-cab"><div><h2>Los <em>favoritos</em> de la casa</h2><p>Lo que más nos piden. Tócalo y ordénalo directo.</p></div></div>
+      <div class="favs" id="favs">   <!-- estos 4 son los de siempre; si el dueño elige otros en el panel (⚙️ Administrar → ⭐ Favoritos), se cambian solos -->
+        <a class="fav js-menu" data-sec="p-new-mix-16" href="menu/index.html#p-new-mix-16"><img src="menu/fotos/new-mix-16.jpg" alt="" loading="lazy"><div class="info"><b>New Mix 16</b><small>Avocado Camarón Acevichado y Hot Camarón</small><span class="pedir">Pedir →</span></div></a>
+        <a class="fav js-menu" data-sec="p-mix-pollo" href="menu/index.html#p-mix-pollo"><img src="menu/fotos/mix-pollo.jpg" alt="" loading="lazy"><div class="info"><b>Mix Pollo</b><small>Avocado Acevichado, Green Roll y Hot Pollo</small><span class="pedir">Pedir →</span></div></a>
+        <a class="fav js-menu" data-sec="p-hot-pollo" href="menu/index.html#p-hot-pollo"><img src="menu/fotos/hot-pollo.jpg" alt="" loading="lazy"><div class="info"><b>Hot Pollo</b><small>Pollo empanizado, queso crema y puerro</small><span class="pedir">Pedir →</span></div></a>
+        <a class="fav js-menu" data-sec="p-cali-pollo" href="menu/index.html#p-cali-pollo"><img src="menu/fotos/cali-pollo.jpg" alt="" loading="lazy"><div class="info"><b>California Pollo</b><small>Aguacate y pollo empanizado, con ajonjolí</small><span class="pedir">Pedir →</span></div></a>
       </div>
     </div>
   </section>
@@ -370,8 +380,8 @@ function estado(){
   let prox = "hoy";
   for (let k = 0; k < 8; k++) { const d = (ahora.getDay() + k) % 7; if (NEGOCIO.diasCerrado.includes(d) || (k === 0 && (t >= a || cerradoHoy()))) continue; prox = k === 0 ? "hoy" : k === 1 ? "mañana" : "el " + DIAS[d].toLowerCase(); break; }
   const h = bonita(prox === "hoy" ? abreDe(ahora.getDay()) : NEGOCIO.horario.abre), alas = (h.startsWith("1:") ? "a la " : "a las ") + h;
-  const ultimo = c - 30, cerrandoPedidos = abierto && t >= ultimo;   // @@ULTIMO-PEDIDO: 30 min antes de cerrar ya no se reciben pedidos (igual que en el menú)
-  if (cerrandoPedidos) { $("#estado span").textContent = `Ya no recibimos pedidos por hoy · ¡Te esperamos mañana!`; $("#estado i").style.background = "#F2994A"; return; }
+  const ultimo = c - 5, cerrandoPedidos = abierto && t >= ultimo;   // @@ULTIMO-PEDIDO: 5 min antes de cerrar ya no se reciben pedidos (igual que en el menú: cierra 8:00 → último 7:55)
+  if (cerrandoPedidos) { $("#estado span").textContent = `Ya no recibimos pedidos por hoy · ¡Te esperamos ${prox}!`; $("#estado i").style.background = "#F2994A"; return; }
   $("#estado span").textContent = abierto ? (t >= ultimo - 30 ? `Abierto · Último pedido ${bonita(String(Math.floor(ultimo / 60)).padStart(2, "0") + ":" + String(ultimo % 60).padStart(2, "0"))}` : "Abierto ahora · Ordena en línea") : `Cerrado${cerradoHoy() ? " por hoy" : ""} · Abrimos ${prox === "hoy" ? "" : prox + " "}${alas}`;
   $("#estado i").style.background = abierto ? "#3DDC84" : "#8A8580";
 }
@@ -470,9 +480,24 @@ function pintarBarra(){
   el.innerHTML = pa ? `<b>🔥 ${e(pa.titulo || "PROMOCIÓN")}</b><span class="pct">-${pa.porcentaje}%</span><span>${e(pa.texto)}</span><a href="menu/index.html">Pedir ahora</a>`
     : `<b>🖤 ${DESCUENTO.titulo}</b><span class="pct">-${DESCUENTO.porcentaje}%</span><span>${DESCUENTO.texto}</span><a href="menu/index.html${/descuento=ver/.test(location.search) ? "?descuento=ver" : ""}">Pedir ahora</a>`;
 }
+/* @@FAVORITOS: "Los favoritos de la casa" — los elige el dueño en el panel (⚙️ Administrar → ⭐ Favoritos) */
+let FAVS_HECHOS = "", FAVS_SIEMPRE_HTML = null;
+function pintarFavoritos(adm){
+  const lista = adm && Array.isArray(adm.favoritos) ? adm.favoritos : null;
+  const clave = JSON.stringify([lista, adm && adm.ocultos]); if (clave === FAVS_HECHOS) return; FAVS_HECHOS = clave;
+  const caja = document.getElementById("favs"), sec = document.getElementById("favoritos"); if (!caja) return;
+  if (FAVS_SIEMPRE_HTML === null) FAVS_SIEMPRE_HTML = caja.innerHTML;   // los de siempre (los del HTML de arriba)
+  if (!lista) { caja.innerHTML = FAVS_SIEMPRE_HTML; caja.querySelectorAll("a.fav").forEach(a => a.href = NEGOCIO.menu + "#" + a.dataset.sec); sec.hidden = false; return; }
+  const ocultos = new Set((adm && adm.ocultos) || []), e = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const visibles = lista.filter(f => f && f.id && !ocultos.has(f.id));
+  sec.hidden = !visibles.length;   // si quitó todos, la sección no sale
+  caja.innerHTML = visibles.map(f => `<a class="fav" href="${NEGOCIO.menu}#p-${encodeURIComponent(f.id)}"><img src="${/^https?:|^\//.test(f.img || "") ? e(f.img) : "menu/" + e(f.img)}" alt="" loading="lazy"><div class="info"><b>${e(f.nombre)}</b>${f.desc ? `<small>${e(f.desc)}</small>` : ""}<span class="pedir">Pedir →</span></div></a>`).join("");
+}
+try { pintarFavoritos(JSON.parse(localStorage.getItem("jireh-admin") || "{}")); } catch(e) {}   // lo último que se vio, para que no parpadee
 window.aplicarPromoAdmin = config => {
   const adm = (config && config.admin) || {};
   try { localStorage.setItem("jireh-admin", JSON.stringify(adm)); } catch(e) {}
+  pintarFavoritos(adm);
   if (typeof CLAVE_DESCUENTO !== "undefined" && DESCUENTO_APAGADO !== (adm.apagado === CLAVE_DESCUENTO) && !/descuento=ver/.test(location.search)) { location.reload(); return; }   // el dueño apagó o encendió la promoción
   const n = adm.promo || null; if (JSON.stringify(n) === JSON.stringify(PROMO_ADMIN)) return; PROMO_ADMIN = n; pintarPromos(); pintarBarra(); };
 pintarPromos(); pintarBarra();
