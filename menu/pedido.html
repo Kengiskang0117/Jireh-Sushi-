@@ -90,6 +90,8 @@ body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#3A
 body{padding-bottom:90px}
 .pie{color:#6E6862;font-size:12px;margin-top:18px}
 /* @@FIN: pantalla ordenada cuando el pedido se cancela o no se pudo hacer */
+.ubic-wa{display:flex;flex-direction:column;gap:8px;text-align:left;background:rgba(37,211,102,.08);border:1px solid rgba(37,211,102,.45);border-radius:16px;padding:14px;margin:0 0 14px;font-size:14px;line-height:1.45}
+.ubic-wa b:first-child{color:#7BE3A4;font-size:15px}.ubic-wa .btn{margin:4px 0 0;background:#25d366;color:#04210f;text-align:center}
 .fin{background:var(--tarjeta);border:1px solid var(--borde);border-radius:22px;padding:22px 18px 18px;margin-bottom:6px}
 .fin .ico{width:62px;height:62px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:#232327}
 .fin h2{font-size:20px;margin:0 0 4px}
@@ -248,6 +250,16 @@ const ESC = {
 /* ---------- Pantalla ---------- */
 /* @@MI-PEDIDO-RESUMEN: lo que pidió (guardado en su celular al hacer el pedido) */
 let verResumen = false;
+/* @@UBICACION-WHATSAPP: si el cliente no pudo poner la ubicación (ej. desde Instagram), aquí la manda por WhatsApp */
+function ubicWaHTML(s){
+  let r = null; try { r = (JSON.parse(localStorage.getItem("jireh-resumenes") || "{}") || {})[id]; } catch(e) {}
+  if (!r || !r.ubicPendiente || !s || s.modo !== "delivery" || ["en_camino", "entregado", "rechazado"].includes(s.estado)) return "";
+  const tel = String(NEGOCIO.whatsapp).replace(/\D/g, "");
+  const msg = encodeURIComponent(`Hola, soy ${r.nombre || s.nombre || ""}. Mi pedido es #${s.codigo || r.codigo || ""}. Les mando mi ubicación 👇`);
+  return `<div class="ubic-wa"><b>📍 ${r.zona ? "Para llegar más rápido, mándanos tu ubicación" : "Mándanos tu ubicación para el delivery"}</b>
+    <span>En WhatsApp toca 📎 → <b>Ubicación</b> → <b>Enviar</b>.</span>
+    <a class="btn" href="https://api.whatsapp.com/send?phone=${tel}&text=${msg}" target="_blank" rel="noopener">Mandar mi ubicación por WhatsApp</a></div>`;
+}
 function resumenHTML(){
   let r = null; try { r = (JSON.parse(localStorage.getItem("jireh-resumenes") || "{}") || {})[id]; } catch(e) {}
   if (!r || !r.items) return "";
@@ -276,7 +288,7 @@ function finHTML({ ico, titulo, texto, transferencia, codigo, verCodigo }){
 function pintarCancelado(){
   try { const m = JSON.parse(localStorage.getItem("jireh-mi-pedido") || "null"); if (m && m.id === id) localStorage.removeItem("jireh-mi-pedido"); } catch(e) {}
   const s = actual || {};
-  app.innerHTML = `<div class="top"><img src="fotos/logo.png" alt="Jireh Sushi"><div><h1>${s.nombre ? esc(nombreBonito(s.nombre)) + ", t" : "T"}u pedido</h1><small>${s.modo === "delivery" ? "Delivery" : s.modo ? "Para llevar" : ""}</small></div></div>
+  app.innerHTML = `<div class="top"><img src="fotos/logo.png" alt="Jireh Sushi"><div><h1>${s.nombre ? esc(nombreBonito(s.nombre)) + ", t" : "T"}u pedido</h1><small>${s.modo === "delivery" ? "Delivery" : s.modo ? "Para recoger" : ""}</small></div></div>
     ${finHTML({ ico: "👍", titulo: "Pedido cancelado", texto: "Listo, cancelaste tu pedido. No te vamos a cobrar nada.", codigo: s.codigo, verCodigo: true })}
     <div class="pie">${NEGOCIO.nombre} · Kenmake Soluciones</div>`;
 }
@@ -299,7 +311,8 @@ function pintar(s){
     : [["nuevo","✓","Recibido"],["preparando","👨‍🍳","Preparando"],["listo","🙌","Listo"],["entregado","🎉","Entregado"]];
   const pos = orden.indexOf(s.estado === "listo" && delivery ? "preparando" : s.estado);
   app.innerHTML = `
-    <div class="top"><img src="fotos/logo.png" alt="Jireh Sushi"><div><h1>${s.nombre ? esc(nombreBonito(s.nombre)) + ", t" : "T"}u pedido #${esc(s.codigo)}</h1><small>${delivery ? "Delivery" : "Para llevar"}</small></div></div>
+    <div class="top"><img src="fotos/logo.png" alt="Jireh Sushi"><div><h1>${s.nombre ? esc(nombreBonito(s.nombre)) + ", t" : "T"}u pedido #${esc(s.codigo)}</h1><small>${delivery ? "Delivery" : "Para recoger"}</small></div></div>
+    ${ubicWaHTML(s)}
     ${rechazado ? (s.canceladoCliente
         ? finHTML({ ico: "👍", titulo: "Pedido cancelado", texto: "Listo, cancelaste tu pedido.", transferencia: s.pago === "Transferencia", codigo: s.codigo })
         : finHTML({ ico: "😔", titulo: TEXTOS.rechazado[0].replace(/\s*\p{Extended_Pictographic}+/gu, ""), texto: TEXTOS.rechazado[1] + (s.motivo ? "<br><b>" + esc(s.motivo) + "</b>" : ""), transferencia: s.pago === "Transferencia", codigo: s.codigo })) : `
@@ -432,7 +445,7 @@ function pintarBadge(){
 function pintarChat(){
   const c = document.getElementById("chat-msjs"); if (!c) return;
   const abajo = c.scrollHeight - c.scrollTop - c.clientHeight < 80;
-  c.innerHTML = chatMsjs.length ? chatMsjs.map(m => `<div class="msj ${m.de === "negocio" ? "negocio" : "cliente"}">${m.foto ? `<img src="${esc(m.foto)}" alt="Foto enviada">` : ""}${esc(m.texto).replace(/(https:\/\/www\.google\.com\/maps\/\?q=[-\d.,]+)/, '<a href="$1" target="_blank" rel="noopener" style="color:inherit">ver mapa</a>')}<small>${m.de === "negocio" ? "Jireh Sushi · " : ""}${horaMsj(m)}</small></div>`).join("")
+  c.innerHTML = chatMsjs.length ? chatMsjs.map(m => `<div class="msj ${m.de === "negocio" ? "negocio" : "cliente"}">${/^data:image\/(jpeg|png|webp|gif);base64,/.test(m.foto || "") ? `<img src="${esc(m.foto)}" alt="Foto enviada">` : ""}${esc(m.texto).replace(/(https:\/\/www\.google\.com\/maps\/\?q=[-\d.,]+)/, '<a href="$1" target="_blank" rel="noopener" style="color:inherit">ver mapa</a>')}<small>${m.de === "negocio" ? "Jireh Sushi · " : ""}${horaMsj(m)}</small></div>`).join("")
     : `<div class="chat-vacio">Escríbenos si tienes alguna pregunta o quieres agregar algo.<br>${actual && actual.pago === "Transferencia" ? "<b>Envía aquí la foto del comprobante de tu transferencia.</b>" : ""}</div>`;
   if (abajo || document.body.classList.contains("chat-abierto")) c.scrollTop = c.scrollHeight;
   if (document.body.classList.contains("chat-abierto")) marcarVisto(); else pintarBadge();

@@ -180,7 +180,7 @@ function enlaceMapa(){
 }
 /* Texto completo del pedido, para el botón "Copiar datos" */
 function textoPedido(){
-  let m = `Pedido #${P.id} · ${P.modo === "delivery" ? "Delivery" : "Para llevar"}\n`;
+  let m = `Pedido #${P.id} · ${P.modo === "delivery" ? "Delivery" : "Para recoger"}\n`;
   m += `Cliente: ${P.nombre} · ${P.tel}\n`;
   if (P.modo === "delivery") { m += `Dirección: ${P.dir}${P.ref ? ` (${P.ref})` : ""}\n`; if (enlaceMapa()) m += `Mapa${P.ubic ? "" : " (por dirección, confirmar)"}: ${enlaceMapa()}\n`; }
   m += listaItems() + "\n";
@@ -266,7 +266,7 @@ function pintarLista(){
     </div>
     ${delDia.length ? delDia.map(x => `<a class="pedido${x.estado === "Entregado" ? " entregado" : ""}" href="${esc(x.url)}">
         <span class="num">#${esc(x.id)}</span>
-        <span class="info"><b>${esc(x.nombre)}</b><small>${x.modo === "delivery" ? "🛵 Delivery" : "🥡 Para llevar"} · ${esc(x.hora)} · ${esc(x.total)}</small>${x.fin && x.estado !== "Entregado" ? `<span class="tiempo">⏱️ <span data-fin="${x.fin}">--:--</span></span>` : ""}</span>
+        <span class="info"><b>${esc(x.nombre)}</b><small>${x.modo === "delivery" ? "🛵 Delivery" : "🥡 Para recoger"} · ${esc(x.hora)} · ${esc(x.total)}</small>${x.fin && x.estado !== "Entregado" ? `<span class="tiempo">⏱️ <span data-fin="${x.fin}">--:--</span></span>` : ""}</span>
         <span class="est">${esc(x.estado)}</span></a>`).join("")
       : `<div class="vacio">Todavía no hay pedidos hoy.<br>Cuando llegue uno por WhatsApp: mantén presionado el mensaje, toca <b>Copiar</b> y luego <b>Pegar pedido nuevo</b>.</div>`}
     ${delDia.length ? `<div class="botones" style="margin-top:18px"><button class="btn borde" data-acc="borrar">🗑️ Borrar la lista de hoy</button></div>` : ""}
@@ -289,7 +289,7 @@ function pintarPedido(){
       <div class="botones"><button class="btn rojo" data-acc="leer">Abrir pedido</button></div>
     </div>
     <div class="tarjeta">
-      <span class="chip">${P.modo === "delivery" ? "🛵 DELIVERY" : "🥡 PARA LLEVAR"}</span><span class="chip estado">${esc(ped.estado)}</span>
+      <span class="chip">${P.modo === "delivery" ? "🛵 DELIVERY" : "🥡 PARA RECOGER"}</span><span class="chip estado">${esc(ped.estado)}</span>
       <div class="fila"><span>Cliente</span><span>${esc(P.nombre)}</span></div>
       <div class="fila"><span>Teléfono</span><span>${esc(P.tel)}</span></div>
       ${P.modo === "delivery" ? `<div class="fila"><span>Dirección</span><span>${esc(P.dir)}</span></div>

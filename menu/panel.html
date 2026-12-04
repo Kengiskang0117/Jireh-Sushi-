@@ -124,6 +124,8 @@ input{width:100%;height:54px;border-radius:14px;border:1px solid var(--borde);ba
 .adm-precio{display:flex;gap:6px;align-items:center;flex:none}.adm-precio input{width:86px;min-height:40px;padding:0 8px;text-align:right}
 .adm-editar{padding:10px 12px 14px;border-bottom:1px solid #222;display:flex;flex-direction:column;gap:8px}.adm-editar label,.adm-campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#B5B1AD;margin-bottom:8px}
 .adm-editar textarea{width:100%;font:inherit;padding:10px;border-radius:12px;background:#111;color:inherit;border:1px solid #333}
+.fila-zona{display:flex;align-items:center;gap:10px}.fila-zona>span:first-child{flex:1}.fila-zona input{width:96px;height:40px;text-align:right}
+.fila-zona-nueva{display:grid;grid-template-columns:1fr 96px auto;gap:8px;margin-top:12px}.fila-zona-nueva .btn{margin:0}
 .fila-fav{display:flex;align-items:center;gap:10px}.fila-fav>span:first-of-type{flex:1}.mini-fav{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;background:#111}
 .adm-secs{display:flex;flex-wrap:wrap;gap:8px}.adm-secs label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #333;border-radius:999px;font-size:14px}
 .chico.cerrado{background:#3A0F0F;border-color:#8A2A2A;color:#FF9A9A}
@@ -212,6 +214,8 @@ const ESTADOS = { nuevo: "Nuevo", preparando: "En cocina", listo: "Listo", en_ca
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+/* @@FOTO-SEGURA: solo se muestran fotos de verdad (data:image/...). Si alguien manda otra cosa por el chat, no se pinta. */
+const fotoSegura = f => typeof f === "string" && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(f) ? f : "";
 const dinero = n => "RD$ " + Number(n || 0).toLocaleString("en-US");
 const ms = t => t && t.toMillis ? t.toMillis() : (t || 0);
 const hora = t => ms(t) ? new Date(ms(t)).toLocaleTimeString("es-DO", { hour: "numeric", minute: "2-digit" }) : "";
@@ -238,7 +242,8 @@ const SUPER = ["kengis17@jirehsushi.com", "kengis@jirehsushi.com"];   // cuentas
 const esSuper = () => SUPER.includes((usuarioActual || "").toLowerCase());
 /* @@PRUEBAS: "Prueba" en el nombre = prueba del negocio (la ve todo el equipo con 🧪, no cuenta en las ventas).
    "Kenmake" en el nombre = prueba de Kengis (solo la ve su cuenta). */
-const marcarPrueba = p => { if (/prueba|kenmake/i.test(p.nombre || "")) p.prueba = true; if (/kenmake/i.test(p.nombre || "")) p.privado = true; return p; };
+const marcarPrueba = p => { if (p.ubic && p.ubic.pendiente) { p.ubicPendiente = true; p.zona = p.ubic.zona || ""; p.ubic = null; }   // @@UBICACION-WHATSAPP: no pudo ponerla en la página, la manda por WhatsApp
+  if (/prueba|kenmake/i.test(p.nombre || "")) p.prueba = true; if (/kenmake/i.test(p.nombre || "")) p.privado = true; return p; };
 let admin = {}, menuAdmin = null, pestAdmin = "precios", buscarAdm = "", editando = null;
 async function cargarMenuAdmin(){
   const txt = await (await fetch("index.html", { cache: "no-store" })).text();
@@ -423,7 +428,7 @@ alCambiarSesion(usuario => {
       const listos = new Set(pedidos.filter(p => p.modo === "delivery" && p.estado === "listo").map(p => p.id));
       if (listosAntes && [...listos].some(id => !listosAntes.has(id))) { campana(); avisar("🛵 ¡Pedido listo para salir!"); notificar("🛵 Pedido listo para salir", "Ábrelo en Entregas de hoy", "listo-" + [...listos].find(id => !listosAntes.has(id))); }
       listosAntes = listos;
-    } else if (!primeraCarga && nuevos.length) { campana(); avisar("🔔 ¡Pedido nuevo!"); nuevos.forEach(n => notificar(`🔔 Pedido nuevo #${n.codigo || ""}`, `${n.nombre || ""} · ${n.modo === "delivery" ? "Delivery" : "Para llevar"} · ${dinero(n.total)}`, "nuevo-" + n.id)); }
+    } else if (!primeraCarga && nuevos.length) { campana(); avisar("🔔 ¡Pedido nuevo!"); nuevos.forEach(n => notificar(`🔔 Pedido nuevo #${n.codigo || ""}`, `${n.nombre || ""} · ${n.modo === "delivery" ? "Delivery" : "Para recoger"} · ${dinero(n.total)}`, "nuevo-" + n.id)); }
     escucharChats();
     primeraCarga = false;
     pintar();
@@ -473,7 +478,7 @@ function chatHTML(p){
   if (!CHAT_ACTIVO) return "";
   const l = chats[p.id] || [];
   return `<h2>💬 Chat con ${esc(p.nombre.split(" ")[0])}</h2>
-    <div class="pchat" id="pchat">${l.length ? l.map(m => `<div class="pm ${m.de}">${m.foto ? `<a href="${esc(m.foto)}" target="_blank" rel="noopener"><img src="${esc(m.foto)}" alt="Foto"></a>` : ""}${esc(m.texto).replace(/(https:\/\/www\.google\.com\/maps\/\?q=[-\d.,]+)/, '<a href="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">abrir en el mapa</a>')}<small>${hora(m.creado)}</small></div>`).join("")
+    <div class="pchat" id="pchat">${l.length ? l.map(m => `<div class="pm ${m.de}">${fotoSegura(m.foto) ? `<a href="${esc(fotoSegura(m.foto))}" target="_blank" rel="noopener"><img src="${esc(fotoSegura(m.foto))}" alt="Foto"></a>` : ""}${esc(m.texto).replace(/(https:\/\/www\.google\.com\/maps\/\?q=[-\d.,]+)/, '<a href="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">abrir en el mapa</a>')}<small>${hora(m.creado)}</small></div>`).join("")
       : `<div class="pvacio">Aún no hay mensajes. Si el cliente escribe o manda el comprobante, aparece aquí con sonido.</div>`}</div>
     <div class="pchat-rapido">${["¡Recibido! Ya lo estamos preparando 🍣", "Recibimos tu transferencia ✅", "Tu pedido va en camino 🛵", "¿Nos confirmas la dirección?"].map(t => `<button data-resp="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <div class="pchat-escribir"><input id="pchat-txt" type="text" placeholder="Escribe al cliente…" maxlength="1000"><button class="btn rojo" data-acc="chat-enviar">Enviar</button></div>`;
@@ -575,7 +580,7 @@ function pintar(){
         <span class="info"><b>${esc(p.nombre)}${p.prueba ? ` <span class="nprueba">🧪 prueba</span>` : ""}${p.eliminado ? ` <span class="nprueba">eliminado</span>` : ""}</b>
           ${debeDevolver(p) ? `<span class="ncomp no">💸 Devolver dinero</span>` : p.estado === "rechazado" ? "" : p.pago === "Transferencia" ? (p.pagado ? `<span class="ncomp ok">✅ Pagado</span>` : comprobanteDe(p) ? `<span class="ncomp">🧾 Revisar pago</span>` : `<span class="ncomp no">🧾 Sin comprobante</span>`) : ""}
           ${sinLeer(p.id) ? `<span class="nmsj">💬 ${sinLeer(p.id)} ${sinLeer(p.id) > 1 ? "nuevos" : "nuevo"}</span>` : ""}
-          <small>${p.modo === "delivery" ? "🛵 Delivery" : "🥡 Para llevar"} · ${hora(p.creado)} · ${dinero(p.total)}</small>
+          <small>${p.modo === "delivery" ? "🛵 Delivery" : "🥡 Para recoger"} · ${hora(p.creado)} · ${dinero(p.total)}</small>
           ${p.estado === "preparando" && p.listoEn ? `<span class="tiempo">⏱️ <span data-fin="${ms(p.listoEn)}">--:--</span></span>` : ""}</span>
         <span class="est ${p.estado}">${ESTADOS[p.estado] || p.estado}</span>
       </button>`)).join("")
@@ -603,11 +608,12 @@ function cargarFotos(){
 const fotoDe = it => it.img || (fotosPorNombre && (fotosPorNombre[(it.nombre || "").toLowerCase()] || fotosPorNombre[(it.nombre || "").replace(/\s*\(.*\)$/, "").toLowerCase()])) || "";
 function itemsHTML(p){
   cargarFotos();
-  return (p.items || []).map(it => { const f = fotoDe(it); return `<li class="item-foto">${f ? `<img src="${esc(f)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sin-foto">🍣</span>`}<span><b>${it.cant} x</b> ${esc(it.nombre)} <span style="color:var(--suave)">· ${dinero(it.precio * it.cant)}</span>
+  return (p.items || []).map(it => { const f = fotoDe(it); return `<li class="item-foto">${f ? `<img src="${esc(f)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sin-foto">🍣</span>`}<span><b>${esc(it.cant)} x</b> ${esc(it.nombre)} <span style="color:var(--suave)">· ${dinero(it.precio * it.cant)}</span>
     ${(it.detalles || []).map(d => `<small class="${/^Cambio a/i.test(d) ? "cambio" : ""}">${/^Cambio a/i.test(d) ? "🔁 " : /^Extra/i.test(d) ? "➕ " : ""}${esc(d)}</small>`).join("")}</span></li>`; }).join("");
 }
 function mapa(p){
-  if (p.ubic) return "https://maps.google.com/?q=" + p.ubic.lat + "," + p.ubic.lng;
+  const u = p.ubic || ubicDelChat(p.id);   // la de la página, o la que mandó después por el chat
+  if (u) return "https://maps.google.com/?q=" + u.lat + "," + u.lng;
   if (p.dir) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.dir + ", Santo Domingo Este");
   return "";
 }
@@ -648,7 +654,10 @@ function pintarPedido(p){
         <h1 style="margin:0;font-size:26px">#${esc(p.codigo)}</h1><span class="est ${p.estado}">${ESTADOS[p.estado] || p.estado}</span></div>
       <div class="fila"><span>Cliente</span><span>${esc(p.nombre)}</span></div>
       <div class="fila"><span>Teléfono</span><span>${esc(telBonito(p.tel))}</span></div>
-      <div class="fila"><span>Tipo</span><span>${entrega ? "🛵 Delivery" : "🥡 Para llevar"} · ${hora(p.creado)}</span></div>
+      <div class="fila"><span>Tipo</span><span>${entrega ? "🛵 Delivery" : "🥡 Para recoger"} · ${hora(p.creado)}</span></div>
+      ${entrega && p.ubicPendiente && !ubicDelChat(p.id) ? (p.zona
+        ? `<div class="caja-pago" style="margin:8px 0">📍 <b>Sin GPS: eligió el sector ${esc(p.zona)}</b> (delivery ${dinero(p.delivery || 0)}). La calle y la casa están en <b>Indicaciones</b>. Si el delivery no la encuentra, que le pida la ubicación por WhatsApp.</div>`
+        : `<div class="caja-pago" style="margin:8px 0">📍 <b>No pudo poner su ubicación en la página</b> (pasa a veces desde Instagram). Te la va a mandar por <b>WhatsApp</b>: revísalo y pon el precio del delivery.</div>`) : ""}
       ${entrega ? `<div class="fila"><span>${p.ubic && !p.ubic.aprox ? "Cerca de" : "Dirección"}</span><span>${esc(p.dir)}</span></div>
         ${p.ref ? `<div class="fila"><span>Referencia</span><span>${esc(p.ref)}</span></div>` : ""}
         ${mapa(p) ? `<div class="fila"><span>Ubicación</span><span><a href="${esc(mapa(p))}" target="_blank" rel="noopener" style="color:var(--rojo-claro)">${p.ubic && !p.ubic.aprox ? "Ver en el mapa" : "Buscar en el mapa"}</a>${p.ubic && !p.ubic.aprox ? "" : `<br><small style="color:var(--amarillo)">Dirección aproximada: confirmar</small>`}</span></div>` : ""}` : ""}
@@ -669,7 +678,7 @@ function pintarPedido(p){
     </div>` : ""}
     ${p.pago === "Transferencia" && p.estado !== "rechazado" ? (() => { const c = comprobanteDe(p); return `<div class="caja-pago ${p.pagado ? "ok" : ""}">
       <h2 style="margin:0 0 8px">🧾 Pago por transferencia · ${esc(p.totalTexto || dinero(p.total))}${p.banco ? " · " + esc(p.banco) : ""}</h2>
-      ${c ? `<a href="${c.foto}" target="_blank" rel="noopener"><img src="${c.foto}" alt="Comprobante"></a>` : `<p style="margin:0;color:var(--amarillo)">Todavía no hay comprobante.</p>`}
+      ${c ? `<a href="${esc(fotoSegura(c.foto))}" target="_blank" rel="noopener"><img src="${esc(fotoSegura(c.foto))}" alt="Comprobante"></a>` : `<p style="margin:0;color:var(--amarillo)">Todavía no hay comprobante.</p>`}
       ${p.pagado ? `<p style="margin:8px 0 0;color:#7BE3A4;font-weight:800">✅ Pago confirmado</p>`
         : c ? `<p class="ayuda" style="margin:8px 0">Mira en tu banco si llegó el dinero.</p><button class="btn verde" data-acc="pago">✅ Sí llegó el dinero</button>` : ""}
     </div>`; })() : ""}
@@ -756,6 +765,7 @@ function pintarEntrega(p){
         <h1 style="margin:0;font-size:26px">#${esc(p.codigo)}</h1><span class="est ${p.estado}">${ESTADOS[p.estado] || p.estado}</span></div>
       <div class="fila"><span>Cliente</span><span>${esc(p.nombre)}</span></div>
       <div class="fila"><span>Teléfono</span><span>${esc(telBonito(p.tel))}</span></div>
+      ${p.ubicPendiente && !ubicDelChat(p.id) && !p.ubic ? `<p class="ayuda" style="color:var(--amarillo);margin:6px 0">${p.zona ? `📍 Sin GPS · sector ${esc(p.zona)}. Guíate por las indicaciones o llama al cliente.` : `📍 La ubicación llega por WhatsApp. Pídesela al dueño o llama al cliente.`}</p>` : ""}
       <div class="fila"><span>${p.ubic && !p.ubic.aprox ? "Cerca de" : "Dirección"}</span><span>${esc(p.dir)}</span></div>
       ${p.ref ? `<div class="fila"><span>Referencia</span><span>${esc(p.ref)}</span></div>` : ""}
       ${p.notas ? `<div class="fila"><span>Notas</span><span>${esc(p.notas)}</span></div>` : ""}
@@ -834,7 +844,7 @@ function pintarRegistro(){
       ${dias.length ? dias.map(d => {
         const l = porDia[d], t = l.reduce((a, p) => a + (p.total || 0), 0), abierto = reg.abiertoDia === d;
         return `<div class="reg-dia"><button class="reg-cab" data-dia="${d}"><span><b>${esc(nombreDia(d))}</b><small>${l.length} pedido${l.length === 1 ? "" : "s"}</small></span><span class="reg-total">${dinero(t)} ${abierto ? "▲" : "▼"}</span></button>
-          ${abierto ? `<div class="reg-lista">${l.map(p => `<div class="reg-fila"><span><b>#${esc(p.codigo)}</b> · ${hora(p.creado)} · ${esc(p.nombre)}<small>${p.modo === "delivery" ? "🛵 Delivery" : "🥡 Para llevar"} · ${esc(p.pago || "")} · ${(p.items || []).map(i => i.cant + " " + i.nombre).join(", ")}</small></span><b>${dinero(p.total)}</b></div>`).join("")}</div>` : ""}</div>`;
+          ${abierto ? `<div class="reg-lista">${l.map(p => `<div class="reg-fila"><span><b>#${esc(p.codigo)}</b> · ${hora(p.creado)} · ${esc(p.nombre)}<small>${p.modo === "delivery" ? "🛵 Delivery" : "🥡 Para recoger"} · ${esc(p.pago || "")} · ${(p.items || []).map(i => i.cant + " " + i.nombre).join(", ")}</small></span><b>${dinero(p.total)}</b></div>`).join("")}</div>` : ""}</div>`;
       }).join("") : `<div class="vacio">No hay ventas en esas fechas.</div>`}
       ${(() => {   // @@REGISTRO-RECHAZADOS
         const rech = (reg.datos || []).filter(p => !p.prueba && p.estado === "rechazado").sort((a, b) => ms(b.creado) - ms(a.creado));
@@ -888,6 +898,12 @@ function pintarRegistroDelivery(){
           ${abierto ? `<div class="reg-lista">${l.map(fila).join("")}</div>` : ""}</div>`;
       }).join("") : `<div class="vacio">${busq ? "No hay ningún delivery con eso." : "No hay deliverys en esas fechas."}</div>`}` : ""}`;
 }
+document.addEventListener("change", e => {   // @@ZONAS: cambió el precio de un sector
+  if (!e.target.dataset || e.target.dataset.zonaPrecio === undefined) return;
+  const l = zonasAdm(), i = +e.target.dataset.zonaPrecio, pr = Math.round(+e.target.value || 0);
+  if (!l[i] || pr <= 0) return avisar("El precio tiene que ser mayor que 0");
+  l[i].p = pr; guardarZonas(l, "🛵 " + l[i].n + ": " + dinero(pr));
+});
 document.addEventListener("input", e => {   // buscador del registro del delivery
   if (e.target.id !== "reg-buscar-txt") return;
   reg.buscar = e.target.value; const pos = e.target.selectionStart; pintar();
@@ -897,7 +913,7 @@ function descargarRegistro(){
   const validos = (reg.datos || []).filter(cuentaVenta).sort((a, b) => ms(a.creado) - ms(b.creado));
   const c = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
   const filas = [["Día", "Hora", "Pedido", "Cliente", "Teléfono", "Tipo", "Pago", "Productos", "Subtotal", "Delivery", "Total"]]
-    .concat(validos.map(p => [p.dia, hora(p.creado), p.codigo, p.nombre, p.tel, p.modo === "delivery" ? "Delivery" : "Para llevar", p.pago, (p.items || []).map(i => i.cant + " " + i.nombre).join(" + "), p.subtotal || "", p.delivery || 0, p.total || 0]));
+    .concat(validos.map(p => [p.dia, hora(p.creado), p.codigo, p.nombre, p.tel, p.modo === "delivery" ? "Delivery" : "Para recoger", p.pago, (p.items || []).map(i => i.cant + " " + i.nombre).join(" + "), p.subtotal || "", p.delivery || 0, p.total || 0]));
   const csv = "\ufeff" + filas.map(f => f.map(c).join(";")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   a.download = `ventas-jireh-${reg.desde}${reg.hasta !== reg.desde ? "-al-" + reg.hasta : ""}.csv`; document.body.append(a); a.click(); a.remove();
@@ -931,6 +947,14 @@ function pintarAdmin(){
           <label>Descripción<textarea id="ed-desc" rows="3" maxlength="300">${esc(t.desc || p.desc)}</textarea></label>
           <div class="extra" style="margin:0"><button data-guardar-texto="${esc(p.id)}">Guardar</button>${t.nombre || t.desc ? `<button data-texto-normal="${esc(p.id)}">Volver al original</button>` : ""}<button data-editar="${esc(p.id)}">Cancelar</button></div></div>` : ""}`;
     }).join("")}</div></div>`).join("")}`;
+  } else if (pestAdmin === "zonas") {
+    /* @@ZONAS: sectores y precio del delivery cuando el cliente no puede usar el GPS */
+    const zs = zonasAdm();
+    cuerpo = `<p class="ayuda">Si el GPS del cliente no funciona (pasa a veces dentro de Instagram), elige su sector de esta lista y ya sabe cuánto es el delivery. Cuando el GPS sí funciona, el precio se calcula solo por la distancia.</p>
+      <div class="tarjeta" style="padding:10px 12px">${zs.map((z, i) => `<div class="fila-p fila-zona"><span>${esc(z.n)}</span>
+          <span class="adm-precio"><input type="number" inputmode="numeric" min="0" step="10" value="${+z.p}" data-zona-precio="${i}" aria-label="Precio ${esc(z.n)}"><button class="sw off" data-zona-quitar="${i}">Quitar</button></span></div>`).join("") || `<p class="vacio">No hay sectores.</p>`}
+        <div class="fila-zona-nueva"><input id="zona-nombre" type="text" placeholder="Nuevo sector (ej.: Villa Duarte)"><input id="zona-precio" type="number" inputmode="numeric" placeholder="RD$" min="0" step="10"><button class="btn" data-acc="zona-agregar">Agregar</button></div>
+        ${admin.zonas ? `<button class="btn borde" data-acc="zona-original" style="margin-top:10px">Volver a los de siempre</button>` : ""}</div>`;
   } else if (pestAdmin === "favoritos") {
     /* @@FAVORITOS: los 4 productos de "Los favoritos de la casa" en la portada */
     const favs = favoritosActuales(), ids = new Set(favs.map(f => f.id)), lleno = favs.length >= MAX_FAVS;
@@ -972,7 +996,7 @@ function pintarAdmin(){
   $("#app").innerHTML = `
     <button class="volver" data-acc="ver-pedidos">← Pedidos de hoy</button>
     <div class="cab"><div><h1>⚙️ Administrar</h1><small>Lo que cambies aquí se ve en la página al instante. ${cambiados ? cambiados + " cambio" + (cambiados > 1 ? "s" : "") + " hecho" + (cambiados > 1 ? "s" : "") + "." : ""} Productos nuevos, fotos y diseño: escríbele a Kenmake.</small></div></div>
-    <div class="filtros">${pest("precios", "💲 Precios")}${pest("productos", "🍣 Productos")}${pest("promo", "🔥 Promoción")}${pest("favoritos", "⭐ Favoritos")}</div>
+    <div class="filtros">${pest("precios", "💲 Precios")}${pest("productos", "🍣 Productos")}${pest("promo", "🔥 Promoción")}${pest("favoritos", "⭐ Favoritos")}${USA_ZONAS ? pest("zonas", "🛵 Sectores") : ""}</div>
     ${cuerpo}`;
   const bq = $("#buscar-adm");
   if (bq) { filtrarAdm(); bq.addEventListener("input", e => { buscarAdm = e.target.value; filtrarAdm(); }); }
@@ -998,6 +1022,17 @@ function favoritosActuales(){
   const lista = Array.isArray(admin.favoritos) ? admin.favoritos : FAVS_SIEMPRE.map(favDe).filter(Boolean);
   return lista.slice(0, MAX_FAVS);
 }
+/* @@ZONAS: los de siempre son los del menú (menu/index.html → NEGOCIO.zonas); si el dueño cambia algo, se guarda la lista completa */
+const ZONAS_SIEMPRE = [
+  { n: "Ana Teresa Balaguer", p: 50 }, { n: "Los Trinitarios", p: 100 }, { n: "Cancino", p: 100 },
+  { n: "Cancino Adentro", p: 120 }, { n: "Hainamosa", p: 120 }, { n: "El Brisal", p: 150 },
+  { n: "Lucerna", p: 150 }, { n: "Villa Faro", p: 180 }, { n: "Mendoza", p: 180 },
+  { n: "Invivienda / Invi de Los Mina", p: 210 }, { n: "Los Mina", p: 210 }, { n: "Los Frailes", p: 210 },
+  { n: "Alma Rosa", p: 240 }, { n: "San Isidro", p: 270 }, { n: "Ensanche Ozama", p: 270 }
+];
+const USA_ZONAS = false;   // Jireh solo usa el GPS. Para un negocio con tarifas por sector, poner true.
+const zonasAdm = () => (Array.isArray(admin.zonas) ? admin.zonas : ZONAS_SIEMPRE).map(z => ({ n: z.n, p: +z.p }));
+const guardarZonas = (lista, ok) => guardarYAvisar(guardarAdmin(["zonas"], lista), ok);
 const guardarFavs = (lista, ok) => guardarYAvisar(guardarAdmin(["favoritos"], lista), ok);
 const guardarYAvisar = (pr, ok) => pr.then(() => avisar(ok)).catch(e => { console.error(e); avisar("No se pudo guardar. Revisa el internet."); });
 
@@ -1149,6 +1184,14 @@ document.addEventListener("click", e => {
   }
   if (b.dataset.acc === "archivo-apagar") return guardarYAvisar(guardarAdmin(["apagado"], CLAVE_DESCUENTO), "⛔ Promoción apagada");
   if (b.dataset.acc === "archivo-encender") return guardarYAvisar(guardarAdmin(["apagado"], null), "✅ Promoción encendida otra vez");
+  if (b.dataset.zonaQuitar) { const l = zonasAdm(), i = +b.dataset.zonaQuitar, n = l[i]; l.splice(i, 1); return guardarZonas(l, "Quitado: " + (n ? n.n : "")); }
+  if (b.dataset.acc === "zona-agregar") {
+    const n = ($("#zona-nombre").value || "").trim().slice(0, 50), pr = Math.round(+$("#zona-precio").value || 0);
+    if (n.length < 2 || pr <= 0) return avisar("Escribe el sector y el precio");
+    const l = zonasAdm(); if (l.some(z => z.n.toLowerCase() === n.toLowerCase())) return avisar("Ese sector ya está");
+    l.push({ n, p: pr }); return guardarZonas(l, "🛵 " + n + " agregado · " + dinero(pr));
+  }
+  if (b.dataset.acc === "zona-original") return guardarZonas(null, "Volvieron los sectores de siempre");
   if (b.dataset.favAgregar) { const f = favDe(b.dataset.favAgregar), l = favoritosActuales(); if (!f || l.length >= MAX_FAVS) return; return guardarFavs([...l, f], "⭐ " + f.nombre + " agregado a favoritos"); }
   if (b.dataset.favQuitar) { const l = favoritosActuales(), i = +b.dataset.favQuitar; const n = l[i]; l.splice(i, 1); return guardarFavs(l, "Quitado: " + (n ? n.nombre : "")); }
   if (b.dataset.favSubir || b.dataset.favBajar) { const l = favoritosActuales(), i = +(b.dataset.favSubir || b.dataset.favBajar), j = b.dataset.favSubir ? i - 1 : i + 1; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; return guardarFavs(l, "Orden cambiado"); }

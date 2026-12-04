@@ -82,7 +82,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['de', 'texto', 'foto', 'creado'])
         && request.resource.data.creado == request.time
         && request.resource.data.texto is string && request.resource.data.texto.size() <= 1000
-        && (!('foto' in request.resource.data) || (request.resource.data.foto is string && request.resource.data.foto.size() < 900000))
+        && (!('foto' in request.resource.data) || (request.resource.data.foto is string && request.resource.data.foto.size() < 900000
+             && request.resource.data.foto.matches('data:image/(jpeg|png|webp|gif);base64,.*')))
         && (request.resource.data.de == 'cliente' || (request.resource.data.de == 'negocio' && esEquipo()));
       allow update: if esEquipo();
       allow delete: if esEquipo()

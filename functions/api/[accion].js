@@ -52,7 +52,7 @@ async function aviso({ id, tipo, token }, env) {
 
   if (tipo === "nuevo") {             // lo llama la página del cliente al confirmar el pedido
     if (seg.estado !== "nuevo" || Date.now() - seg.creado > 15 * 60000) return json({ ok: false, error: "No es un pedido nuevo" }, 409);
-    para = "cocina"; titulo = `🍣 Pedido nuevo ${codigo}`; texto = `${quien} · ${seg.modo === "delivery" ? "Delivery" : "Para llevar"}${seg.pago ? " · " + seg.pago : ""}. Toca para verlo.`;
+    para = "cocina"; titulo = `🍣 Pedido nuevo ${codigo}`; texto = `${quien} · ${seg.modo === "delivery" ? "Delivery" : "Para recoger"}${seg.pago ? " · " + seg.pago : ""}. Toca para verlo.`;
     clave = "ya:nuevo:" + id; ttl = 86400;
   } else if (tipo === "cancelado") {   // el cliente canceló su pedido (antes de que lo aceptaran)
     if (seg.estado !== "nuevo") return json({ ok: false, error: "Ya no se puede cancelar" }, 409);

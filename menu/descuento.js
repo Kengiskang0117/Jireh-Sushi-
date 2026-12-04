@@ -12,6 +12,7 @@
    - imagen: foto que sale primero en el carrusel de la portada mientras dure
 
    Para verlo ANTES de la fecha (solo tú): abre la página con  ?descuento=ver  al final
+     (en esa vista previa NO se pueden mandar pedidos)
      ej.: jireh-sushi.pages.dev/menu/?descuento=ver
    ========================================================= */
 const DESCUENTO = {
@@ -40,8 +41,9 @@ const AVISO_ANTES = {
 /* El dueño puede APAGAR esta promoción desde el panel (⚙️ Administrar → Promoción). Queda guardado así: */
 const CLAVE_DESCUENTO = DESCUENTO.titulo + "|" + DESCUENTO.desde;
 const DESCUENTO_APAGADO = (function(){ try { return (JSON.parse(localStorage.getItem("jireh-admin") || "{}") || {}).apagado === CLAVE_DESCUENTO; } catch(e) { return false; } })();
-const DESCUENTO_HOY = (function(){
-  if (/[?&]descuento=ver\b/.test(location.search)) return true;
+/* @@VISTA-PREVIA: con ?descuento=ver se VE el descuento, pero no se puede mandar el pedido
+   (si no, cualquier cliente podría pedir con descuento poniendo eso en el enlace). */
+const DESCUENTO_REAL = (function(){
   if (!DESCUENTO.activo || DESCUENTO_APAGADO) return false;
   const d = new Date(), hoy = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   if (hoy === DESCUENTO.hasta && DESCUENTO.horaFin) {   // último día: se quita a la hora indicada
@@ -50,6 +52,8 @@ const DESCUENTO_HOY = (function(){
   }
   return hoy >= DESCUENTO.desde && hoy <= DESCUENTO.hasta;
 })();
+const DESCUENTO_VISTA_PREVIA = /[?&]descuento=ver\b/.test(location.search) && !DESCUENTO_REAL;
+const DESCUENTO_HOY = DESCUENTO_REAL || DESCUENTO_VISTA_PREVIA;
 
 const AVISO_HOY = (function(){
   if (!AVISO_ANTES.activo || DESCUENTO_HOY) return false;

@@ -38,7 +38,7 @@
 
   TEXTOS DE LA PÁGINA
   @@CARGA          Pantalla de carga ("Cargando menú")
-  @@LOBBY          Bienvenida: Para llevar / Delivery / Comer aquí
+  @@LOBBY          Bienvenida: Para recoger / Delivery / Comer aquí
   @@TEXTOS-MODO    Texto de la barra según la opción elegida
   @@INFO           Tarjetas de horario, dirección y teléfono
   @@PASOS          (quitados) Los 3 cuadros "Cómo pedir"
@@ -271,6 +271,7 @@ img{display:block;max-width:100%}
 
 .ubic-estado.ok{color:#7BD88F}
 .ubic-estado.aviso{color:#F2C230}
+.ubic-app{display:flex;flex-direction:column;gap:6px;margin-top:8px}.abrir-nav-suave{width:100%;height:48px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:#C9C3B8;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--acento-texto)}
 .error{color:#FF8A7A;font-size:13px;min-height:18px}
@@ -423,6 +424,9 @@ a.pie-dato:hover{border-color:var(--acento)}
 .barra-descuento a{color:#fff;background:#0B0B0C;border:1px solid #fff;border-radius:999px;padding:5px 12px;text-decoration:none;font-weight:800;white-space:nowrap}
 .aviso-cierre{background:rgba(242,153,74,.12);border:1px solid rgba(242,153,74,.45);color:#F7C08A;border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0 8px}
 .link-wa{display:inline-block;margin-top:6px;color:#3DDC84;font-weight:700;text-decoration:underline}
+.zona-sel{width:100%;height:52px;margin-top:8px;border-radius:14px;border:1px solid var(--borde);background:#1b1b1b;color:var(--texto);font:inherit;font-size:16px;padding:0 14px}
+.abrir-nav{width:100%;height:54px;margin-top:8px;background:#fff!important;color:#111!important}
+.link-sin-ubic{color:inherit;text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -433,7 +437,7 @@ a.pie-dato:hover{border-color:var(--acento)}
   <div class="splash-txt">Cargando menú</div>
 </div>
 
-<!-- ================= @@LOBBY — BIENVENIDA: Para llevar / Delivery / Comer aquí ================= -->
+<!-- ================= @@LOBBY — BIENVENIDA: Para recoger / Delivery / Comer aquí ================= -->
 <div class="lobby oculto" id="lobby" role="dialog" aria-modal="true" aria-labelledby="lobby-titulo">
   <div class="lobby-in">
     <div class="logo-grande" id="lobby-logo"></div>
@@ -443,7 +447,7 @@ a.pie-dato:hover{border-color:var(--acento)}
     <div class="modos">
       <button class="modo" data-modo="llevar">
         <span class="modo-icono"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></span>
-        <span><b>Para llevar</b><small>Pide y pasa a buscarlo</small></span>
+        <span><b>Para recoger</b><small>Pide y pasa a buscarlo</small></span>
         <svg class="flecha" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
       </button>
       <button class="modo" data-modo="delivery" id="modo-delivery">
@@ -481,7 +485,7 @@ a.pie-dato:hover{border-color:var(--acento)}
   <div class="contenedor">
     <div class="retiro">
       <span id="modo-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF4D55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></span>
-      <div><b id="modo-texto">Para llevar · Pasa a buscarlo</b><small id="sucursal"></small></div>
+      <div><b id="modo-texto">Para recoger · Pasa a buscarlo</b><small id="sucursal"></small></div>
       <button class="cambiar" id="cambiar-modo">Cambiar</button>
     </div>
     <!-- ================= @@INFO — HORARIO, DIRECCIÓN Y TELÉFONO (los datos se cambian en DATOS DEL NEGOCIO) ================= -->
@@ -583,7 +587,10 @@ const NEGOCIO = {
   deliveryMinimo: 50,      // @@DELIVERY-CERCA: menos de 1 km (se muestra en metros) = RD$ 50
   deliveryDesde1km: 100,   // de 1 km en adelante: mínimo RD$ 100 (y RD$ 30 por km si sale más)
   factorCalles: 1.3,       // distancia en línea recta × 1.3 ≈ distancia por las calles
-  deliveryMaxKm: 20        // más lejos de esto: el delivery se coordina con el cliente por WhatsApp
+  deliveryMaxKm: 20,       // más lejos de esto: el delivery se coordina con el cliente por WhatsApp
+  /* @@ZONAS: si el GPS no funciona (ej. dentro de Instagram), el cliente elige su sector y ya sabe el precio del delivery.
+     El dueño los cambia en el panel: ⚙️ Administrar → 🛵 Sectores. Estos son los de inicio. */
+  zonas: []   // vacío = no se usan sectores (Jireh solo usa el GPS). Para otro negocio: [{ n: "Sector", p: 150 }, …]
 };
 
 /* @@DESTACADO — El producto grande de arriba. Para rotarlo (cada semana o cada mes): pon el id del producto
@@ -1065,7 +1072,7 @@ let bancoSel = 0;              // banco que eligió el cliente para transferir
    La foto se manda sola al chat del pedido (el equipo la ve en el panel). Efectivo no pide nada. */
 let comprobanteFoto = null, comprobanteEstado = "";
 const limpiarError = () => document.querySelectorAll("#f-error").forEach(e => e.textContent = "");
-const totalListo = () => modo !== "delivery" || !NEGOCIO.soloUbicacion || !!(ubic && !ubic.aprox && !ubic.lejos);   // ya se sabe el total exacto
+const totalListo = () => modo !== "delivery" || !NEGOCIO.soloUbicacion || !!(ubic && !ubic.aprox && !ubic.lejos) || conZona();   // ya se sabe el total exacto
 function reducirFoto(f){
   return new Promise((ok, no) => {
     const img = new Image(), url = URL.createObjectURL(f);
@@ -1091,6 +1098,38 @@ document.addEventListener("change", async e => {
 
 /* ---------- @@CALCULO-DELIVERY — distancia y costo ---------- */
 let ubic = null;               // { lat, lng, km, costo, lejos }
+/* @@UBICACION-TELEFONO: el GPS es lo único que pedimos. Si falla, la ayuda depende del teléfono:
+   - Dentro de Instagram/Facebook/TikTok: botón "Abrir en Safari/Chrome" que lleva TODO el pedido, y allá pide el GPS solo.
+   - En Safari/Chrome: cómo activar la ubicación en ESE teléfono (iPhone o Android).
+   Último recurso (muy pocos): enviar el pedido y mandar la ubicación por WhatsApp. */
+const UA = navigator.userAgent || "";
+const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|TikTok|musical_ly|Snapchat|Line\//i.test(UA);
+const NOMBRE_APP = /Instagram/i.test(UA) ? "Instagram" : /TikTok|musical_ly/i.test(UA) ? "TikTok" : /FBAN|FBAV|FB_IAB|FBIOS/i.test(UA) ? "Facebook" : "la app";
+const ES_IPHONE = /iPhone|iPad|iPod/i.test(UA);
+const IOS_VIEJO = ES_IPHONE && (+((UA.match(/OS (\d+)_/) || [])[1] || 99) < 17);   // antes de iOS 17 no se puede abrir Safari solo
+const NAVEGADOR = ES_IPHONE ? "Safari" : "Chrome";
+function ayudaUbicacion(err){
+  if (EN_APP) return `${NOMBRE_APP} no dejó usar tu ubicación.`;
+  if (ES_IPHONE) return err && err.code === 1
+    ? "No diste permiso. En el iPhone: Ajustes → Privacidad → Localización → Safari → «Mientras se usa». Luego toca el botón otra vez."
+    : "No pudimos tomar tu ubicación. Revisa que la Localización del iPhone esté encendida (Ajustes → Privacidad → Localización) y toca el botón otra vez.";
+  return err && err.code === 1
+    ? "No diste permiso. Toca el candado 🔒 al lado de la dirección de la página → Permisos → Ubicación → Permitir. Luego toca el botón otra vez."
+    : "No pudimos tomar tu ubicación. Enciende la Ubicación del teléfono (baja la barra de arriba → Ubicación) y toca el botón otra vez.";
+}
+let ubicPendiente = false;     // true = no pudo poner la ubicación: la manda por WhatsApp después de pedir
+let zona = null;               // @@ZONAS: { n, p } sector elegido (solo si el negocio usa sectores)
+const zonasActivas = () => (Array.isArray(ADMIN.zonas) && ADMIN.zonas.length ? ADMIN.zonas : NEGOCIO.zonas || []).filter(z => z && z.n && +z.p > 0);
+const gpsListo = () => !!(ubic && !ubic.aprox);
+const conZona = () => !gpsListo() && !!zona;   // el precio sale del sector
+/* @@ABRIR-EN-NAVEGADOR: el pedido (carrito, tipo y datos) va dentro del enlace, así en Safari/Chrome sigue tal cual */
+function enlaceNavegador(){
+  const datos = { c: carrito, m: modo, d: { nombre: datosGuardados.nombre, tel: datosGuardados.tel, ref: datosGuardados.ref, notas: datosGuardados.notas, cambio: datosGuardados.cambio } };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const ruta = location.host + location.pathname + "?llevar=" + b64;
+  if (ES_IPHONE) return "x-safari-https://" + ruta;   // iPhone: abre Safari (iOS 17 o más nuevo)
+  return "intent://" + ruta + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent("https://" + ruta) + ";end";   // Android: abre Chrome
+}
 let ubicEstado = "";
 function distanciaKm(a, b){    // distancia en línea recta entre dos puntos del mapa (fórmula de Haversine)
   const R = 6371, rad = x => x * Math.PI / 180;
@@ -1106,7 +1145,7 @@ function calcularDelivery(punto){
   return { km, costo, lejos: km > NEGOCIO.deliveryMaxKm };
 }
 const distTexto = km => km < 1 ? Math.min(950, Math.max(50, Math.round(km * 1000 / 50) * 50)) + " m" : String(Math.round(km * 10) / 10).replace(".", ",") + " km";
-function costoDelivery(){ return modo === "delivery" && ubic && !ubic.lejos ? ubic.costo : 0; }
+function costoDelivery(){ return modo === "delivery" ? (conZona() ? +zona.p : ubic && !ubic.lejos ? ubic.costo : 0) : 0; }
 function totalConDelivery(){ return totalDinero() + costoDelivery(); }
 let ubicFallo = false, ubicTexto = "";
 /* Nombre de la calle/sector del punto GPS (para que el panel lo muestre). Gratis, sin clave. Si falla, no pasa nada. */
@@ -1118,10 +1157,12 @@ async function nombreDelPunto(p){
     return [pr.street ? pr.street + (pr.housenumber ? " #" + pr.housenumber : "") : pr.name, pr.district || pr.locality, pr.city].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
   } catch(e) { return ""; }
 }
+let ubicBuscando = false;   // @@NO-SE-TRANCA: mientras busca, el botón queda en "Buscando…" y otro toque no vuelve a empezar la espera
 function pedirUbicacion(){
-  ubicFallo = false;
-  if (!navigator.geolocation) { ubicFallo = true; ubicEstado = "Tu teléfono no permite compartir la ubicación desde aquí."; actualizarCarrito(); return; }
-  ubicEstado = "Buscando tu ubicación… (unos segundos)"; actualizarCarrito();
+  if (ubicBuscando) return;
+  ubicFallo = false; ubicBuscando = true;
+  if (!navigator.geolocation) { ubicBuscando = false; ubicFallo = true; ubicEstado = ayudaUbicacion(null); actualizarCarrito(); return; }
+  ubicEstado = "Si te sale un aviso, toca «Permitir». Esto tarda unos segundos."; actualizarCarrito();
   /* @@UBICACION-PRECISA: escucha el GPS unos segundos y se queda con la lectura más precisa.
      Antes tomaba la primera, que a veces es vieja o aproximada (por Wi-Fi) y no "se actualizaba". */
   let mejor = null, vieja = null, listo = false, tomarPrimera = false, vigia = null, reloj = null, limite = null;
@@ -1140,24 +1181,23 @@ function pedirUbicacion(){
   }, err => {
     if (mejor || vieja) { tomarPrimera = true; return terminar(); }
     if (err && err.code === 3) return;   // tiempo agotado de una lectura: sigue esperando hasta el límite
-    listo = true; if (vigia !== null) navigator.geolocation.clearWatch(vigia); clearTimeout(reloj); clearTimeout(limite);
+    listo = true; ubicBuscando = false; if (vigia !== null) navigator.geolocation.clearWatch(vigia); clearTimeout(reloj); clearTimeout(limite);
     ubicFallo = true;
-    ubicEstado = err && err.code === 1
-      ? "No diste permiso. Activa la ubicación del teléfono y, en el navegador, permite la ubicación para esta página. Luego toca el botón otra vez."
-      : "No pudimos obtener tu ubicación. Revisa que la ubicación (GPS) del teléfono esté encendida y vuelve a tocar el botón.";
+    ubicEstado = ayudaUbicacion(err);
     actualizarCarrito();
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   if (!listo) reloj = setTimeout(terminar, 5000);   // máximo 5 segundos esperando una lectura buena
-  if (!listo) limite = setTimeout(() => {   // a los 25 s sin ninguna lectura: avisar
-    if (listo) return; listo = true; if (vigia !== null) navigator.geolocation.clearWatch(vigia);
-    ubicFallo = true; ubicEstado = "No pudimos obtener tu ubicación. Revisa que la ubicación (GPS) del teléfono esté encendida y vuelve a tocar el botón."; actualizarCarrito();
-  }, 25000);
+  if (!listo) limite = setTimeout(() => {   // a los 10 s sin ninguna lectura (Instagram a veces se queda "pensando" sin preguntar): sale la ayuda
+    if (listo) return; listo = true; ubicBuscando = false; if (vigia !== null) navigator.geolocation.clearWatch(vigia);
+    ubicFallo = true; ubicEstado = ayudaUbicacion(null); actualizarCarrito();
+  }, 10000);
 }
 /* Pone el punto de entrega del GPS y calcula el delivery */
 function fijarPunto(punto, precision, movido){
   const { km, costo, lejos } = calcularDelivery(punto);
+  ubicBuscando = false;
   ubic = { ...punto, km, lejos, costo, precision: precision || (ubic && ubic.precision) || 0, movido: !!movido };
-  limpiarError(); ubicEstado = ""; ubicFallo = false; ubicTexto = "";
+  limpiarError(); ubicEstado = ""; ubicFallo = false; ubicTexto = ""; ubicPendiente = false;
   actualizarCarrito();
   nombreDelPunto(punto).then(t => { ubicTexto = t; actualizarCarrito(); });
 }
@@ -1317,7 +1357,7 @@ function htmlCarrito(){
       ${items}
       <div class="resumen">
         <div class="linea"><span>Artículos</span><span>${totalArticulos()}</span></div>
-        <div class="linea"><span>Servicio</span><span>${NOMBRE_MODO[modo] || "Para llevar"}</span></div>
+        <div class="linea"><span>Servicio</span><span>${NOMBRE_MODO[modo] || "Para recoger"}</span></div>
         ${modo === "delivery" ? `<div class="linea"><span>Delivery</span><span>Se calcula en el siguiente paso</span></div>` : ""}
         <div class="total-linea"><span>Total</span><span class="precio">${dinero(totalDinero())}</span></div>
       </div>
@@ -1337,14 +1377,28 @@ function htmlDatos(){
       <div class="campo"><label for="f-nombre">Nombre y apellido</label><input id="f-nombre" type="text" placeholder="Tu nombre completo" value="${esc(d.nombre)}" autocomplete="name"></div>
       <div class="campo"><label for="f-tel">Teléfono / WhatsApp</label><input id="f-tel" type="tel" inputmode="numeric" placeholder="8090000000" value="${esc(soloTel(d.tel))}" autocomplete="tel"></div>
       ${modo === "delivery" && NEGOCIO.soloUbicacion ? `<div class="campo"><span class="lbl">📍 Tu ubicación</span>
-        <button class="${ubic && !ubic.aprox ? "btn-borde" : "btn-acento"} ubic-btn" data-acc="ubicacion" style="height:54px;width:100%">📍 ${ubic && !ubic.aprox ? "Actualizar mi ubicación" : "Usar mi ubicación actual"}</button>
-        ${ubicEstado ? `<small class="ubic-estado ${ubicFallo ? "aviso" : ""}">${esc(ubicEstado)}</small>${ubicFallo ? `<small class="ubic-estado">¿No te funciona? <a href="https://api.whatsapp.com/send?phone=${String(NEGOCIO.whatsapp).replace(/\D/g, "")}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Escríbenos por WhatsApp</a> y te ayudamos.</small>` : ""}`
+        <button class="${ubic && !ubic.aprox ? "btn-borde" : "btn-acento"} ubic-btn" data-acc="ubicacion" style="height:54px;width:100%" ${ubicBuscando ? "disabled" : ""}>${ubicBuscando ? "⏳ Buscando tu ubicación…" : ubic && !ubic.aprox ? "📍 Actualizar mi ubicación" : "📍 Usar mi ubicación actual"}</button>
+        ${EN_APP && !gpsListo() && !ubicFallo && !ubicPendiente ? `<div class="ubic-app">   <!-- @@AVISO-APP: dentro de Instagram/Facebook/TikTok se avisa ANTES de que falle -->
+          <small class="ubic-estado aviso">Estás dentro de ${NOMBRE_APP}: ahí la ubicación a veces no funciona. Para que salga rápido, ábrelo en ${IOS_VIEJO ? "el navegador" : NAVEGADOR}. Tu pedido pasa tal cual.</small>
+          ${IOS_VIEJO ? "" : `<button class="btn-borde ubic-btn abrir-nav-suave" data-acc="abrir-navegador">🌐 Abrir en ${NAVEGADOR}</button>`}
+          <small class="ubic-estado">${IOS_VIEJO ? "Toca" : "Si no se abre: toca"} ${ES_IPHONE ? "···" : "⋮"} arriba a la derecha → «Abrir en ${ES_IPHONE ? "el navegador" : "Chrome"}».</small></div>` : ""}
+        ${ubicPendiente && !gpsListo() && zonasActivas().length ? `<small class="ubic-estado aviso">No pudimos tomar tu ubicación. Elige tu sector:</small>
+          <select id="f-zona" class="zona-sel" aria-label="Tu sector"><option value="">Toca para elegir tu sector…</option>${zonasActivas().map((z, k) => `<option value="${k}" ${zona && zona.n === z.n ? "selected" : ""}>${esc(z.n)} · ${dinero(+z.p)}</option>`).join("")}<option value="otro" ${zona === false ? "selected" : ""}>Mi sector no está</option></select>
+          ${zona ? `<small class="ubic-estado ok">✓ Delivery a ${esc(zona.n)}: <b>${dinero(+zona.p)}</b></small>` : zona === false ? `<small class="ubic-estado">Confirma tu pedido y te escribimos por WhatsApp con el precio del delivery.</small>` : ""}`
+          : ubicPendiente && !gpsListo() ? `<small class="ubic-estado ok">✓ Confirma tu pedido y nos mandas tu ubicación por WhatsApp. El delivery se confirma ahí.</small><small class="ubic-estado">¿Se arregló? Toca <b>Usar mi ubicación actual</b> otra vez.</small>`
+          : ubicFallo && EN_APP && !IOS_VIEJO ? `<small class="ubic-estado aviso">${esc(ubicEstado)} Ábrelo en ${NAVEGADOR}: tu pedido pasa tal cual.</small>
+            <button class="btn-acento ubic-btn abrir-nav" data-acc="abrir-navegador">🌐 Abrir en ${NAVEGADOR}</button>
+            <small class="ubic-estado">Si no se abre: toca ${ES_IPHONE ? "···" : "⋮"} arriba a la derecha → «Abrir en ${ES_IPHONE ? "el navegador" : "Chrome"}». · <button type="button" data-acc="sin-ubic" class="link-sin-ubic">Mandar mi ubicación por WhatsApp</button></small>`
+          : ubicFallo && EN_APP ? `<small class="ubic-estado aviso">${esc(ubicEstado)} Toca ··· arriba a la derecha → «Abrir en el navegador» y sigue ahí.</small>
+            <small class="ubic-estado"><button type="button" data-acc="sin-ubic" class="link-sin-ubic">O manda tu ubicación por WhatsApp</button></small>`
+          : ubicFallo ? `<small class="ubic-estado aviso">${esc(ubicEstado)}</small><small class="ubic-estado"><button type="button" data-acc="sin-ubic" class="link-sin-ubic">¿No se arregla? Manda tu ubicación por WhatsApp</button></small>`
+          : ubicEstado ? `<small class="ubic-estado ${ubicFallo ? "aviso" : ""}">${esc(ubicEstado)}</small>`
           : ubic && ubic.lejos ? `<small class="ubic-estado aviso">Estás lejos (${distTexto(ubic.km)}). Te escribimos para el delivery.</small>`
           : ubic && !ubic.aprox ? `<small class="ubic-estado ok">✓ Lista · Delivery <b>${dinero(ubic.costo)}</b>${ubicTexto ? "<br>" + esc(ubicTexto) : ""}</small>
             ${ubic.precision > 120 ? `<small class="ubic-estado aviso">Salió aproximada (±${ubic.precision} m). Sal a un lugar abierto o junto a una ventana y toca <b>Actualizar mi ubicación</b> otra vez.</small>` : ""}`
           : `<small class="ubic-estado">Cuando el teléfono pregunte, toca <b>Permitir</b>.</small>`}
       </div>
-      <div class="campo"><label for="f-ref">Indicaciones (opcional)</label><input id="f-ref" type="text" placeholder="Ej.: casa verde, apto. 3B" value="${esc(d.ref)}"></div>` : ""}
+      <div class="campo"><label for="f-ref">${ubicPendiente && !gpsListo() ? "Calle, número de casa y referencia" : "Indicaciones (opcional)"}</label><input id="f-ref" type="text" placeholder="${ubicPendiente && !gpsListo() ? "Ej.: Calle 5 #12, casa verde frente al colmado" : "Ej.: casa verde, apto. 3B"}" value="${esc(d.ref)}"></div>` : ""}
       <div class="campo"><span class="lbl">💳 ¿Cómo vas a pagar?</span>
         <div class="opciones" role="radiogroup" aria-label="Método de pago">
           ${NEGOCIO.pagos.map(o => `<button class="opcion${pago === o ? " activa" : ""}" role="radio" aria-checked="${pago === o}" data-acc="pago" data-v="${o}">${o}</button>`).join("")}
@@ -1352,7 +1406,7 @@ function htmlDatos(){
       </div>
       ${pago === "Efectivo" && totalListo() ? `<div class="total-pagar">Total a pagar: <b>${dinero(totalConDelivery())}</b></div>` : ""}
       ${pago === "Efectivo" ? `<div class="campo"><label for="f-cambio">¿Con cuánto pagas? (para el cambio)</label><input id="f-cambio" type="text" inputmode="numeric" placeholder="${NEGOCIO.moneda} 2,000" value="${esc(d.cambio)}"></div>` : ""}
-      ${pago === "Transferencia" && !totalListo() ? `<div class="total-pagar falta">${ubic && ubic.lejos ? "Te escribimos con el total para transferir." : "📍 Primero pon tu ubicación para ver el total."}</div>` : ""}
+      ${pago === "Transferencia" && !totalListo() ? `<div class="total-pagar falta">${ubic && ubic.lejos ? "Te escribimos con el total para transferir." : ubicPendiente ? "Te escribimos por WhatsApp el total con el delivery para que transfieras." : "📍 Primero pon tu ubicación para ver el total."}</div>` : ""}
       ${pago === "Transferencia" && totalListo() ? `<div class="bancos">
         <p class="paso-pago"><b>1.</b> Transfiere <b class="monto">${dinero(totalConDelivery())}</b> a una cuenta:</p>
         ${NEGOCIO.bancos.map((b, i) => `<div class="banco${bancoSel === i ? " activa" : ""}" data-acc="banco" data-i="${i}" role="radio" aria-checked="${bancoSel === i}" tabindex="0">
@@ -1379,7 +1433,7 @@ function htmlDatos(){
       <div class="campo"><label for="f-notas">Notas para el pedido (opcional)</label><textarea id="f-notas" rows="2" placeholder="${modo === "local" ? "Ej.: traer las bebidas primero" : modo === "delivery" ? "Ej.: tocar el timbre, llamar al llegar" : "Ej.: paso a buscarlo a las 7:30"}">${esc(d.notas)}</textarea></div>
       <div class="resumen">
         ${modo === "delivery" ? `<div class="linea"><span>Subtotal</span><span>${dinero(totalDinero())}</span></div>
-        <div class="linea"><span>Delivery${ubic && !ubic.lejos ? ` (${distTexto(ubic.km)})` : ""}</span><span>${ubic && !ubic.lejos ? dinero(ubic.costo) : "Por confirmar"}</span></div>` : ""}
+        <div class="linea"><span>Delivery${conZona() ? ` (${esc(zona.n)})` : ubic && !ubic.lejos ? ` (${distTexto(ubic.km)})` : ""}</span><span>${conZona() ? dinero(+zona.p) : ubic && !ubic.lejos ? dinero(ubic.costo) : "Por confirmar"}</span></div>` : ""}
         <div class="total-linea" style="border:none;padding:0;margin:0"><span>Total</span><span class="precio">${dinero(totalConDelivery())}</span></div>
       </div>
       ${porCerrar() ? `<div class="aviso-cierre">⏰ <b>La tienda está por cerrar.</b> Envía tu pedido antes de las ${horaBonita(horaUltimoPedido())}.</div>` : ""}
@@ -1426,6 +1480,7 @@ function actualizarCarrito(){
 }
 
 function validar(raiz, paraCocina){
+  if (typeof DESCUENTO_VISTA_PREVIA !== "undefined" && DESCUENTO_VISTA_PREVIA) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = "Esta es solo una vista previa del descuento. Para hacer tu pedido, abre el menú normal (sin ?descuento=ver)."; return null; }   // @@VISTA-PREVIA
   if (cerradoHoy()) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = "Por hoy ya cerramos y no estamos recibiendo pedidos. " + textoCierre(); return null; }   // @@CERRAR-HOY
   const nombrePrueba = ((raiz.querySelector("#f-nombre") || {}).value || "").toLowerCase().includes("kenmake");   // las pruebas de Kengis pasan a cualquier hora
   if (!aceptaPedidos() && !paraCocina && !nombrePrueba) {
@@ -1442,8 +1497,10 @@ function validar(raiz, paraCocina){
     const c = raiz.querySelector(".subir-comp"); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" }); return null;
   }
   if (modo === "delivery" && NEGOCIO.soloUbicacion) {
-    if (!ubic || ubic.aprox) { err.textContent = "📍 Falta poner tu ubicación."; const u = raiz.querySelector('[data-acc="ubicacion"]'); if (u) u.focus(); return null; }
-    d.dir = ubicTexto || "Ubicación compartida por GPS (ver mapa)";
+    if (!gpsListo() && ubicPendiente && zonasActivas().length && zona === null) { err.textContent = "📍 Elige tu sector."; const z = raiz.querySelector("#f-zona"); if (z) z.focus(); return null; }
+    if (!gpsListo() && ubicPendiente && zonasActivas().length && (d.ref || "").trim().length < 6) { err.textContent = "Escribe la calle y el número de casa para que el delivery llegue."; const r = raiz.querySelector("#f-ref"); if (r) r.focus(); return null; }
+    if ((!ubic || ubic.aprox) && !ubicPendiente) { err.textContent = "📍 Falta poner tu ubicación."; const u = raiz.querySelector('[data-acc="ubicacion"]'); if (u) u.focus(); return null; }
+    d.dir = gpsListo() ? (ubicTexto || "Ubicación compartida por GPS (ver mapa)") : zona ? "Sector " + zona.n + " (sin GPS)" : "📍 La manda por WhatsApp";
   }
   else if (modo === "delivery" && d.dir.trim().length < 5) { err.textContent = "Escribe la dirección de entrega."; raiz.querySelector("#f-dir").focus(); return null; }
   if (modo === "delivery" && !NEGOCIO.soloUbicacion && soloSector(d.dir)) { err.textContent = "Escribe la calle y el número de casa, no solo el sector (ej.: Calle Central #18, Hainamosa)."; raiz.querySelector("#f-dir").focus(); return null; }
@@ -1482,18 +1539,19 @@ async function enviarPedido(raiz){
     const p = PRODUCTOS[l.id];
     return `• ${l.cant} x ${nombreLinea(l)} — ${dinero(precioUnidad(l) * l.cant)}` + detallesLinea(l).map(x => `\n   ${x}`).join("");
   }).join("\n");
-  const servicio = modo === "local" ? `para comer en el local${d.mesa.trim() ? " (mesa " + d.mesa.trim() + ")" : ""}` : modo === "delivery" ? "para delivery" : "para llevar";
+  const servicio = modo === "local" ? `para comer en el local${d.mesa.trim() ? " (mesa " + d.mesa.trim() + ")" : ""}` : modo === "delivery" ? "para delivery" : "para recoger";
   let msg = `¡Hola ${NEGOCIO.nombre}! Quiero hacer este pedido ${servicio}:\n\n${promoActiva() ? `🖤 *${promoActiva().titulo}: -${promoActiva().porcentaje}% aplicado*\n\n` : ""}${enBreak() ? `(Pedido hecho durante el break; entiendo que lo preparan al volver a las ${horaCorta(PAUSA.hasta)})\n\n` : ""}${lineas}\n\n`;
   if (modo === "delivery") {
     msg += `Subtotal: ${dinero(totalDinero())}\n`;
-    msg += ubic && !ubic.lejos ? `Delivery (${distTexto(ubic.km)}): ${dinero(ubic.costo)}\n` : `Delivery: por confirmar\n`;
+    msg += conZona() ? `Delivery (${zona.n}): ${dinero(+zona.p)}\n` : ubic && !ubic.lejos ? `Delivery (${distTexto(ubic.km)}): ${dinero(ubic.costo)}\n` : `Delivery: por confirmar\n`;
   }
-  msg += `*Total a pagar: ${dinero(totalConDelivery())}*${modo === "delivery" && !(ubic && !ubic.lejos) ? " + delivery" : ""}\n\n`;
+  msg += `*Total a pagar: ${dinero(totalConDelivery())}*${modo === "delivery" && !(ubic && !ubic.lejos) && !conZona() ? " + delivery" : ""}\n\n`;
   msg += `Nombre: ${d.nombre}\nTeléfono: ${d.tel}`;
   if (modo === "delivery") {
     msg += `\nDirección: ${d.dir}${d.ref.trim() ? `\nReferencia: ${d.ref}` : ""}`;
     // @@MAPA-PEDIDO: con ubicación del cliente va el punto exacto; sin ella, un mapa que busca la dirección escrita
-    if (ubic) msg += `\n${ubic.aprox ? "Ubicación (por dirección, aprox.)" : "Ubicación"}: https://maps.google.com/?q=${ubic.lat.toFixed(6)},${ubic.lng.toFixed(6)}`;
+    if (ubicPendiente && !(ubic && !ubic.aprox)) msg += `\n📍 Ubicación: te la mando por aquí ahora mismo`;
+    else if (ubic) msg += `\n${ubic.aprox ? "Ubicación (por dirección, aprox.)" : "Ubicación"}: https://maps.google.com/?q=${ubic.lat.toFixed(6)},${ubic.lng.toFixed(6)}`;
     else if (d.dir.trim()) msg += `\nMapa (por dirección): https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.dir.trim() + ", Santo Domingo Este")}`;
   }
   msg += `\nPago: ${pago}`;
@@ -1514,7 +1572,7 @@ async function enviarPedido(raiz){
     const datos = new URLSearchParams({
       id: idPedido, n: d.nombre.trim(), t: d.tel.trim(), m: modo === "delivery" ? "delivery" : "llevar",
       i: carrito.map(l => `${l.cant}x ${nombreLinea(l)}` + (detallesLinea(l).length ? " → " + detallesLinea(l).join(" · ") : "")).join("; "),
-      tt: dinero(totalConDelivery()) + (modo === "delivery" && !(ubic && !ubic.lejos) ? " + delivery" : ""),
+      tt: dinero(totalConDelivery()) + (modo === "delivery" && !(ubic && !ubic.lejos) && !conZona() ? " + delivery" : ""),
       p: pago
     });
     if (modo === "delivery") {
@@ -1540,13 +1598,13 @@ async function enviarPedido(raiz){
       modo: entrega ? "delivery" : (modo === "local" ? "local" : "llevar"),
       nombre: d.nombre.trim(), tel: d.tel.trim(),
       dir: entrega ? d.dir.trim() : "", ref: entrega ? d.ref.trim() : "",
-      ubic: entrega && ubic ? { lat: +ubic.lat.toFixed(6), lng: +ubic.lng.toFixed(6), aprox: !!ubic.aprox } : null,
+      ubic: entrega && ubic && !ubic.aprox ? { lat: +ubic.lat.toFixed(6), lng: +ubic.lng.toFixed(6), aprox: false } : entrega && ubicPendiente ? (zona ? { pendiente: true, zona: zona.n } : { pendiente: true }) : null,   // pendiente: la manda por WhatsApp
       items: carrito.map(l => ({ cant: l.cant, nombre: nombreLinea(l), precio: precioUnidad(l), detalles: detallesLinea(l), img: (PRODUCTOS[l.id] && PRODUCTOS[l.id].img) || "" })),   // img: foto chiquita en el panel
       subtotal: totalDinero(),
-      delivery: entrega && ubic && !ubic.lejos ? ubic.costo : null,
+      delivery: entrega && conZona() ? +zona.p : entrega && ubic && !ubic.lejos ? ubic.costo : null,
       km: entrega && ubic && !ubic.lejos ? ubic.km : null,
       total: totalConDelivery(),
-      totalTexto: dinero(totalConDelivery()) + (entrega && !(ubic && !ubic.lejos) ? " + delivery" : ""),
+      totalTexto: dinero(totalConDelivery()) + (entrega && !(ubic && !ubic.lejos) && !conZona() ? " + delivery" : ""),
       pago, banco: pago === "Transferencia" && b ? b.banco : "", cambio: pago === "Efectivo" ? d.cambio.trim() : "",
       notas: d.notas.trim(), comprobante: !!d.comprobante
     };
@@ -1560,7 +1618,7 @@ async function enviarPedido(raiz){
       try {   // @@MI-PEDIDO-RESUMEN: lo que pidió, para mostrárselo en "Mi pedido" (solo en su celular)
         const res = JSON.parse(localStorage.getItem("jireh-resumenes") || "{}");
         Object.keys(res).forEach(k => { if (Date.now() - (res[k].t || 0) > 3 * 86400000) delete res[k]; });
-        res[id] = { t: Date.now(), items: pedido.items.map(i => ({ cant: i.cant, nombre: i.nombre, precio: i.precio, img: i.img, detalles: i.detalles })), subtotal: pedido.subtotal, delivery: pedido.delivery, total: pedido.total, pago: pedido.pago };
+        res[id] = { t: Date.now(), items: pedido.items.map(i => ({ cant: i.cant, nombre: i.nombre, precio: i.precio, img: i.img, detalles: i.detalles })), subtotal: pedido.subtotal, delivery: pedido.delivery, total: pedido.total, pago: pedido.pago, ubicPendiente: !!(pedido.ubic && pedido.ubic.pendiente), zona: pedido.ubic && pedido.ubic.zona || "", nombre: pedido.nombre.split(/\s+/)[0], codigo: idPedido };
         localStorage.setItem("jireh-resumenes", JSON.stringify(res));
       } catch(e) {}
       try { fetch("/api/aviso", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ id, tipo: "nuevo" }) }).catch(() => {}); } catch(e) {}   // @@AVISOS-PUSH: le suena a la cocina
@@ -1610,7 +1668,9 @@ function clicCarrito(e){
     case "pago": leerDatos(raiz); pago = b.dataset.v; actualizarCarrito(); break;
     case "copiar": e.stopPropagation(); copiarTexto(b.dataset.v); break;
     case "banco": leerDatos(raiz); bancoSel = i; actualizarCarrito(); break;
-    case "ubicacion": leerDatos(raiz); pedirUbicacion(); break;
+    case "ubicacion": leerDatos(raiz); ubicPendiente = false; pedirUbicacion(); break;
+    case "abrir-navegador": leerDatos(raiz); location.href = enlaceNavegador(); break;
+    case "sin-ubic": leerDatos(raiz); ubicPendiente = true; ubicFallo = false; limpiarError(); actualizarCarrito(); break;
     case "enviar": enviarPedido(raiz); break;   // (async: guarda en Firebase y luego abre WhatsApp)
     case "cocina": enviarACocina(raiz); break;
     case "seguir": vistaCarrito = "lista"; actualizarCarrito(); cerrarTodo(); break;
@@ -1622,6 +1682,12 @@ $("#carrito-lateral").addEventListener("click", clicCarrito);
 function soloTel(t){ let n = String(t || "").replace(/\D/g, ""); if (n.length === 11 && n[0] === "1") n = n.slice(1); return n.slice(0, 10); }
 function escribirDatos(e){ if (e.target.id === "f-tel") { const n = soloTel(e.target.value); if (n !== e.target.value) e.target.value = n; } if (e.target.closest("#f-nombre,#f-tel,#f-cambio,#f-mesa,#f-dir,#f-ref,#f-comprobante,#f-notas")) leerDatos(e.currentTarget); }
 ["#carrito-lateral","#carrito-movil"].forEach(s => { $(s).addEventListener("input", escribirDatos); $(s).addEventListener("change", escribirDatos); });
+document.addEventListener("change", e => {   // @@ZONAS: eligió su sector
+  if (e.target.id !== "f-zona") return;
+  const raiz = e.target.closest("#carrito-lateral,#carrito-movil"); if (raiz) leerDatos(raiz);
+  const v = e.target.value; zona = v === "" ? null : v === "otro" ? false : (zonasActivas()[+v] || null);
+  limpiarError(); actualizarCarrito();
+});
 $("#carrito-movil").addEventListener("click", clicCarrito);
 
 /* ---------- Ventana de detalle ---------- */
@@ -1728,16 +1794,33 @@ function logoHTML(){ return NEGOCIO.logo ? `<img src="${esc(NEGOCIO.logo)}" alt=
 $("#splash-logo").style.fontSize = "44px";
 $("#lobby-direccion").textContent = NEGOCIO.direccion;
 
-/* ---------- Modo: para llevar o comer aquí ---------- */
+/* ---------- Modo: para recoger o comer aquí ---------- */
 let modo = null;
 try { modo = sessionStorage.getItem("modo-" + NEGOCIO.nombre); } catch(e) {}
 /* @@TEXTOS-MODO — texto de la barra de arriba según la opción elegida */
-const TEXTO_MODO = { llevar:"Para llevar · Pasa a buscarlo", local:"Comer aquí · Te lo servimos en tu mesa", delivery:"Delivery · Te lo llevamos a tu casa" };
-const NOMBRE_MODO = { llevar:"Para llevar", local:"Comer aquí", delivery:"Delivery" };
+const TEXTO_MODO = { llevar:"Para recoger · Pasa a buscarlo", local:"Comer aquí · Te lo servimos en tu mesa", delivery:"Delivery · Te lo llevamos a tu casa" };
+const NOMBRE_MODO = { llevar:"Para recoger", local:"Comer aquí", delivery:"Delivery" };
 if (modo === "delivery" && !NEGOCIO.delivery) modo = null;
 
 /* QR por mesa: el enlace ...index.html?mesa=5 ya sabe que es la mesa 5 */
 const mesaQR = (new URLSearchParams(location.search).get("mesa") || "").replace(/[^0-9A-Za-z-]/g, "").slice(0, 6);
+let vieneDeApp = false;   // @@ABRIR-EN-NAVEGADOR: llegó desde Instagram con su pedido en el enlace
+(function(){
+  const q = new URLSearchParams(location.search).get("llevar"); if (!q) return;
+  try {
+    const x = JSON.parse(decodeURIComponent(escape(atob(q.replace(/-/g, "+").replace(/_/g, "/")))));
+    /* @@LLEVAR-SEGURO: el carrito viene en el enlace y cualquiera puede armar un enlace falso. Se rehace cada línea
+       solo con datos limpios (cantidad = número de 1 a 99, textos cortos), para que no se pueda meter código en la página. */
+    const txt = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+    if (Array.isArray(x.c)) { carrito = x.c.filter(l => l && typeof l.id === "string" && PRODUCTOS[l.id]).slice(0, 60).map(l => ({
+      id: l.id, cant: Math.min(99, Math.max(1, Math.floor(+l.cant) || 1)), nota: txt(l.nota, 200), op: txt(l.op, 60), prot: txt(l.prot, 40),
+      salsas: Array.isArray(l.salsas) ? l.salsas.filter(s => typeof s === "string").map(s => s.slice(0, 40)).slice(0, 10) : [] })); guardar(); }
+    if (x.m && TEXTO_MODO[x.m]) { modo = x.m; try { sessionStorage.setItem("modo-" + NEGOCIO.nombre, modo); } catch(e) {} }
+    const d = x.d || {}; ["nombre", "tel", "ref", "notas", "cambio"].forEach(k => { if (typeof d[k] === "string") datosGuardados[k] = d[k].slice(0, 300); });
+    vieneDeApp = carrito.length > 0;
+  } catch(e) {}
+  history.replaceState(null, "", location.pathname + location.hash);   // que no se repita al recargar
+})();
 if (mesaQR) {
   modo = "local"; datosGuardados.mesa = mesaQR;
   TEXTO_MODO.local = `Mesa ${mesaQR} · Te lo servimos en tu mesa`;
@@ -1885,7 +1968,14 @@ function irACategoriaDeLaPortada(){
   const ir = () => { marcarPestana(id); scrollPorClic = true; sec.scrollIntoView({ block: "start" }); setTimeout(() => scrollPorClic = false, 400); };
   setTimeout(ir, 60); setTimeout(ir, 700); setTimeout(ir, 1500);   // varias veces: las fotos de arriba pueden mover la página mientras cargan
 }
-mostrarSplash(1300, () => { if (!modo) mostrarLobby(); else irACategoriaDeLaPortada(); });
+mostrarSplash(1300, () => {
+  if (!modo) mostrarLobby(); else irACategoriaDeLaPortada();
+  if (vieneDeApp && modo) {   // @@ABRIR-EN-NAVEGADOR: sigue donde iba: carrito abierto en sus datos y pide el GPS
+    vistaCarrito = "datos";
+    if (!window.matchMedia("(min-width: 900px)").matches) abrirCarritoMovil(); else actualizarCarrito();
+    if (modo === "delivery" && NEGOCIO.soloUbicacion) setTimeout(pedirUbicacion, 500);
+  }
+});
 </script>
 <!-- @@FIREBASE: conecta el menú con Firebase (archivo fb.js). Si no carga, el menú sigue funcionando solo con WhatsApp. -->
 <script type="module">
