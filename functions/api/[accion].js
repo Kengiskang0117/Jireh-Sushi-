@@ -14,6 +14,7 @@ const VAPID_CONTACTO = "https://jireh-sushi.pages.dev";
 const FIREBASE = { apiKey: "AIzaSyByDTI1tL_1cIDsZ2aQ4PQpwVF5AwZNIww", proyecto: "jireh-sushi" };
 const DOMINIO_EQUIPO = "@jirehsushi.com";
 const DELIVERYS = ["delivery@jirehsushi.com"];
+const esDelivery = c => { c = String(c || "").trim().toLowerCase(); return DELIVERYS.includes(c) || /^delivery[^@]*@jirehsushi\.com$/.test(c); };   // cualquier cuenta "delivery…@jirehsushi.com"
 const SUPER = ["kengis17@jirehsushi.com", "kengis@jirehsushi.com"];   // los pedidos de prueba (nombre con "prueba") solo le avisan a esta cuenta
 
 export async function onRequestPost({ request, env, params }) {
@@ -37,7 +38,7 @@ async function suscribir({ token, sub }, env) {
   const correo = await correoDelEquipo(token);
   if (!correo) return json({ ok: false, error: "Sesión no válida" }, 401);
   if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return json({ ok: false, error: "Suscripción incompleta" }, 400);
-  const rol = DELIVERYS.includes(correo) ? "delivery" : "cocina";
+  const rol = esDelivery(correo) ? "delivery" : "cocina";
   await env.SUBS.put("sub:" + await huella(sub.endpoint), JSON.stringify({ sub, correo, rol, desde: Date.now() }), { metadata: { rol } });
   return json({ ok: true, rol });
 }

@@ -192,8 +192,11 @@ import { entrar, salir, alCambiarSesion, escucharPedidosDeHoy, actualizarPedido,
 const NEGOCIO = { nombre: "Jireh Sushi" };
 /* @@DELIVERYS — correos de los repartidores (en minúscula). Al entrar con uno de estos,
    el panel muestra SOLO las entregas: pedidos de delivery listos para salir, en camino y entregados.
-   Para agregar otro delivery: créalo en Firebase → Authentication y pon su correo aquí, separado por coma. */
+   Para agregar otro delivery: créalo en Firebase → Authentication con un correo que empiece con "delivery" (ej. delivery.juan@jirehsushi.com). No hay que tocar el código. */
 const DELIVERYS = ["delivery@jirehsushi.com"];
+// Además, CUALQUIER cuenta que empiece con "delivery" es de delivery: delivery.juan@jirehsushi.com, delivery2@jirehsushi.com…
+// Así, para un repartidor nuevo solo se crea su cuenta en Firebase, sin tocar el código.
+const esDelivery = c => { c = String(c || "").trim().toLowerCase(); return DELIVERYS.includes(c) || /^delivery[^@]*@jirehsushi\.com$/.test(c); };
 /* @@AVISOS-WHATSAPP — false = todo se queda en la app: el panel NO abre WhatsApp en cada paso
    (aceptar, listo, en camino, rechazar, pago). El cliente ve cada cambio en vivo en "Ver mi pedido".
    Para hablar con un cliente (retraso, pregunta) están los botones 💬 WhatsApp y 📞 Llamar.
@@ -394,7 +397,7 @@ alCambiarSesion(usuario => {
   if (!usuario) { pushListo = false; pedidos = []; Object.values(chatsOff).forEach(f => f()); chatsOff = {}; chats = {}; pintarLogin(); return; }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { registro = r; apuntarPush(); }).catch(() => {});
   usuarioActual = (usuario.email || "").toLowerCase();
-  rol = DELIVERYS.map(x => x.trim().toLowerCase()).includes(usuarioActual) ? "delivery" : "cocina";
+  rol = esDelivery(usuarioActual) ? "delivery" : "cocina";
   vista = "pedidos"; abierto = null;
   let listosAntes = null;
   pantallaEncendida();
