@@ -755,11 +755,18 @@ function pintarEntrega(p){
   let acciones = "";
   if (p.estado === "preparando") acciones = `<div class="reloj"><span style="font-size:30px">👨‍🍳</span><div><b data-fin="${ms(p.listoEn)}">--:--</b><small>Todavía en cocina. Te suena cuando esté listo.</small></div></div>`;
   /* @@RECOGER: 1) el delivery toma el pedido y va al local (el cliente ve "va a recoger tu orden"); 2) lo recoge y sale (el cliente ve "en camino") */
+  /* @@VARIOS-DELIVERY: si lo tomó otro repartidor, a los demás solo les sale quién lo lleva (para que no lo marquen dos) */
+  const deOtro = p.recogiendo && p.repartidor && p.repartidor !== nombreUsuario();
   if (p.estado === "listo") acciones = !p.recogiendo
     ? `<div class="botones"><button class="btn rojo" data-acc="d-tomar">✋ Lo tomo · voy a buscarlo</button></div>`
-    : `<p class="ayuda" style="margin:0 0 8px">✋ Lo tomó ${esc(p.repartidor || "el delivery")}. Cuando tengas el pedido en la mano:</p>
+    : deOtro
+    ? `<p class="ayuda" style="margin:0 0 8px">✋ Lo tomó <b>${esc(p.repartidor)}</b>. No tienes que ir.</p>
+       <div class="botones"><button class="btn" data-acc="d-tomar">🔁 ${esc(p.repartidor)} no puede · lo tomo yo</button></div>`
+    : `<p class="ayuda" style="margin:0 0 8px">✋ Lo tomaste tú. Cuando tengas el pedido en la mano:</p>
        <div class="botones"><button class="btn rojo" data-acc="d-camino">📦 Ya lo recogí · salgo para el cliente</button></div>`;
-  if (p.estado === "en_camino") acciones = `<div class="botones"><button class="btn verde" data-acc="d-entregado">📦 Entregado</button>
+  if (p.estado === "en_camino") acciones = p.repartidor && p.repartidor !== nombreUsuario()
+    ? `<p class="ayuda" style="margin:0 0 8px">🛵 Lo lleva <b>${esc(p.repartidor)}</b>.</p>`
+    : `<div class="botones"><button class="btn verde" data-acc="d-entregado">📦 Entregado</button>
     ${p.pago !== "Transferencia" ? `<button class="btn" data-acc="d-cobrado">${p.pagado ? "✅ Cobrado" : "💵 Marcar cobrado"}</button>` : ""}</div>`;
   $("#app").innerHTML = `
     <button class="volver" data-acc="volver">← Entregas de hoy</button>
