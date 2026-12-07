@@ -727,7 +727,7 @@ const cobrar = p => p.pago === "Transferencia"
   : (p.pagado ? "💵 Cobrado ✅" : `💵 Cobrar ${p.totalTexto || dinero(p.total)}${p.cambio ? " · paga con " + p.cambio : ""}`);
 function tarjetaEntrega(p, apagado){
   return `<button class="pedido ${p.estado === "listo" ? "nuevo" : ""}" data-abrir="${esc(p.id)}" ${apagado ? 'style="opacity:.6"' : ""}>
-    <span class="info"><small style="color:var(--rojo-claro);font-weight:800">#${esc(p.codigo)}</small><b>${esc(p.nombre)}</b><small>📍 ${esc(p.dir || "Sin dirección")}</small>
+    <span class="info"><small style="color:var(--rojo-claro);font-weight:800">#${esc(p.codigo)}</small><b>${esc(p.nombre)}${p.prueba ? ` <span class="nprueba">🧪 prueba</span>` : ""}</b><small>📍 ${esc(p.dir || "Sin dirección")}</small>
       <span class="tiempo" style="color:${p.pagado || p.pago === "Transferencia" ? "var(--suave)" : "var(--amarillo)"}">${esc(cobrar(p))}</span>
       ${p.estado === "preparando" && p.listoEn ? `<span class="tiempo">⏱️ Sale en <span data-fin="${ms(p.listoEn)}">--:--</span></span>` : ""}
       ${p.estado === "en_camino" && p.repartidor ? `<span class="tiempo" style="color:#8FD3FF">🛵 ${esc(p.repartidor)}</span>` : ""}
@@ -737,11 +737,11 @@ function tarjetaEntrega(p, apagado){
 }
 function pintarDelivery(){
   if (vista === "registro") return pintarRegistroDelivery();
-  const mios = pedidos.filter(p => p.modo === "delivery" && !p.archivado && !p.eliminado && !p.prueba);   // los archivados y de prueba no le salen al delivery
+  const mios = pedidos.filter(p => p.modo === "delivery" && !p.archivado && !p.eliminado && !p.privado);   // los archivados no le salen; las pruebas "Prueba" sí (con 🧪) para practicar; las "Kenmake" no
   if (abierto) { const p = mios.find(x => x.id === abierto); if (p) return pintarEntrega(p); abierto = null; }
   const listos = mios.filter(p => p.estado === "listo"), camino = mios.filter(p => p.estado === "en_camino");
   const cocina = mios.filter(p => p.estado === "preparando"), hechos = mios.filter(p => p.estado === "entregado");
-  const efectivo = hechos.filter(p => p.pago !== "Transferencia").reduce((a, p) => a + (p.total || 0), 0);
+  const efectivo = hechos.filter(p => p.pago !== "Transferencia" && !p.prueba).reduce((a, p) => a + (p.total || 0), 0);
   $("#app").innerHTML = `
     <div class="cab"><img src="fotos/logo.png" alt=""><div><h1>Entregas de hoy</h1>
       <small><span class="punto ${conectado ? "on" : ""}"></span>${conectado ? "En vivo" : "Conectando…"} · ${esc(nombreUsuario())}</small></div>
@@ -889,7 +889,7 @@ function pintarRegistroDelivery(){
   const busq = (reg.buscar || "").trim().toLowerCase();
   const lista = busq ? todos.filter(p => [p.codigo, p.nombre, p.tel, p.dir, p.repartidor].join(" ").toLowerCase().includes(busq)) : todos;
   const hechos = todos.filter(p => p.estado === "entregado");
-  const efectivo = hechos.filter(p => p.pago !== "Transferencia").reduce((a, p) => a + (p.total || 0), 0);
+  const efectivo = hechos.filter(p => p.pago !== "Transferencia" && !p.prueba).reduce((a, p) => a + (p.total || 0), 0);
   const cargos = hechos.reduce((a, p) => a + (p.delivery || 0), 0);
   const sinCerrar = todos.filter(p => !["entregado", "rechazado"].includes(p.estado));
   const porDia = {}; lista.forEach(p => (porDia[p.dia] = porDia[p.dia] || []).push(p));

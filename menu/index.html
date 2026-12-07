@@ -1514,8 +1514,8 @@ let porWhatsApp = false;   // @@EMERGENCIA-WHATSAPP: el pedido sale completo por
 function irA(raiz, id){ const el = raiz.querySelector("#" + id); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("resaltar"); setTimeout(() => el.classList.remove("resaltar"), 1600); if (el.focus && el.tagName === "INPUT") el.focus(); } }
 function validar(raiz, paraCocina){
   if (typeof DESCUENTO_VISTA_PREVIA !== "undefined" && DESCUENTO_VISTA_PREVIA) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = "Esta es solo una vista previa del descuento. Para hacer tu pedido, abre el menú normal (sin ?descuento=ver)."; return null; }   // @@VISTA-PREVIA
-  if (cerradoHoy()) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = "Por hoy ya cerramos y no estamos recibiendo pedidos. " + textoCierre(); return null; }   // @@CERRAR-HOY
-  const nombrePrueba = ((raiz.querySelector("#f-nombre") || {}).value || "").toLowerCase().includes("kenmake");   // las pruebas de Kengis pasan a cualquier hora
+  const nombrePrueba = /kenmake|prueba/i.test((raiz.querySelector("#f-nombre") || {}).value || "");   // las pruebas ("Kenmake" o "Prueba" en el nombre) pasan siempre: fuera de horario, en break y con "Cerrar por hoy"
+  if (cerradoHoy() && !nombrePrueba) { const e = raiz.querySelector("#f-error"); if (e) e.textContent = "Por hoy ya cerramos y no estamos recibiendo pedidos. " + textoCierre(); return null; }   // @@CERRAR-HOY
   if (!aceptaPedidos() && !paraCocina && !nombrePrueba) {
     const e = raiz.querySelector("#f-error");
     // Si la tienda sigue abierta (se pasó de la hora del último pedido mientras pedía), puede escribirle al dueño para que se lo termine
