@@ -90,6 +90,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#3A
 body{padding-bottom:90px}
 .pie{color:#6E6862;font-size:12px;margin-top:18px}
 /* @@FIN: pantalla ordenada cuando el pedido se cancela o no se pudo hacer */
+.codigo-entrega{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:16px;background:#14202E;border:1px solid #2C5A86;margin:0 0 14px;color:#CFE6FF;font-size:14px}.codigo-entrega b{font-size:34px;letter-spacing:.25em;color:#fff;line-height:1.1}.codigo-entrega small{color:#9DB7D1;font-size:12.5px;text-align:center}
 .ubic-wa{display:flex;flex-direction:column;gap:8px;text-align:left;background:rgba(37,211,102,.08);border:1px solid rgba(37,211,102,.45);border-radius:16px;padding:14px;margin:0 0 14px;font-size:14px;line-height:1.45}
 .ubic-wa b:first-child{color:#7BE3A4;font-size:15px}.ubic-wa .btn{margin:4px 0 0;background:#25d366;color:#04210f;text-align:center}
 .fin{background:var(--tarjeta);border:1px solid var(--borde);border-radius:22px;padding:22px 18px 18px;margin-bottom:6px}
@@ -145,7 +146,7 @@ body{padding-bottom:90px}
 /* @@TEXTOS */
 const NEGOCIO = { nombre: "Jireh Sushi", whatsapp: "18493604892" };   // WhatsApp del dueño de Jireh
 const TEXTOS = {
-  nuevo: ["Tu pedido llegó 🙌", "Estamos por confirmarlo, un momentito"],
+  nuevo: ["¡Recibimos tu pedido! 🙌", "En un momentito lo confirmamos"],
   preparando: [["Estamos armando tus rolls 🍣", "Hecho al momento, con ingredientes frescos"],
                ["Cortando con cariño… 🔪", "Ya mismo queda"],
                ["Poniéndole el toque final ✨", "Salsas, toppings y a la caja"]],
@@ -251,6 +252,8 @@ const ESC = {
 /* @@MI-PEDIDO-RESUMEN: lo que pidió (guardado en su celular al hacer el pedido) */
 let verResumen = false;
 /* @@UBICACION-WHATSAPP: si el cliente no pudo poner la ubicación (ej. desde Instagram), aquí la manda por WhatsApp */
+/* @@CODIGO-ENTREGA: el mismo cálculo que en panel.html (4 cifras que salen del número interno del pedido) */
+const codigoEntrega = x => { let h = 2166136261; for (const c of String(x) + "·jireh") { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(1000 + h % 9000); };
 function ubicWaHTML(s){
   let r = null; try { r = (JSON.parse(localStorage.getItem("jireh-resumenes") || "{}") || {})[id]; } catch(e) {}
   if (!r || !r.ubicPendiente || !s || s.modo !== "delivery" || ["en_camino", "entregado", "rechazado"].includes(s.estado)) return "";
@@ -313,6 +316,7 @@ function pintar(s){
   app.innerHTML = `
     <div class="top"><img src="fotos/logo.png" alt="Jireh Sushi"><div><h1>${s.nombre ? esc(nombreBonito(s.nombre)) + ", t" : "T"}u pedido #${esc(s.codigo)}</h1><small>${delivery ? "Delivery" : "Para recoger"}</small></div></div>
     ${ubicWaHTML(s)}
+    ${delivery && !rechazado && s.estado !== "entregado" ? `<div class="codigo-entrega"><span>🔑 Tu código de entrega</span><b>${codigoEntrega(id)}</b><small>Dáselo al delivery cuando te entregue el pedido. Sin este código no se puede marcar como entregado.</small></div>` : ""}
     ${rechazado ? (s.canceladoCliente
         ? finHTML({ ico: "👍", titulo: "Pedido cancelado", texto: "Listo, cancelaste tu pedido.", transferencia: s.pago === "Transferencia", codigo: s.codigo })
         : finHTML({ ico: "😔", titulo: TEXTOS.rechazado[0].replace(/\s*\p{Extended_Pictographic}+/gu, ""), texto: TEXTOS.rechazado[1] + (s.motivo ? "<br><b>" + esc(s.motivo) + "</b>" : ""), transferencia: s.pago === "Transferencia", codigo: s.codigo })) : `
