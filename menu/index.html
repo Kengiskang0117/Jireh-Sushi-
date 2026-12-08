@@ -1147,6 +1147,21 @@ const NOMBRE_APP = /Instagram/i.test(UA) ? "Instagram" : /TikTok|musical_ly/i.te
 const ES_IPHONE = /iPhone|iPad|iPod/i.test(UA);
 const IOS_VIEJO = ES_IPHONE && (+((UA.match(/OS (\d+)_/) || [])[1] || 99) < 17);   // antes de iOS 17 no se puede abrir Safari solo
 const NAVEGADOR = ES_IPHONE ? "Safari" : "Chrome";
+/* @@ENLACE-WHATSAPP (08/12): en Opera y otros navegadores el enlace abría una pestaña que se cerraba sola.
+   Ahora: Android abre la app directo (y si no la tiene, la página de WhatsApp); iPhone en la misma pestaña;
+   computadora en WhatsApp Web. */
+const ES_ANDROID = /Android/i.test(UA);
+function enlaceWhatsApp(numero, texto){
+  const web = `https://api.whatsapp.com/send?phone=${numero}&text=${texto}`;
+  if (ES_ANDROID) return { href: `intent://send?phone=${numero}&text=${texto}#Intent;scheme=whatsapp;S.browser_fallback_url=${encodeURIComponent(web)};end`, target: "" };
+  if (ES_IPHONE) return { href: web, target: "" };
+  return { href: `https://web.whatsapp.com/send?phone=${numero}&text=${texto}`, target: "_blank" };
+}
+function abrirWhatsApp(numero, texto){
+  const w = enlaceWhatsApp(numero, texto);
+  if (w.target) { const v = window.open(w.href, "_blank"); if (v) return; }
+  window.location.href = w.href;
+}
 function ayudaUbicacion(err){
   if (EN_APP) return `${NOMBRE_APP} no dejó usar tu ubicación.`;
   if (ES_IPHONE) return err && err.code === 1
@@ -1424,11 +1439,14 @@ function faltantes(){
 function pasoComprobanteWA(){
   const b = NEGOCIO.bancos[bancoSel] || {}, tel = String(NEGOCIO.whatsapp).replace(/\D/g, "");
   const nombre = (datosGuardados.nombre || "").trim();
+  const telBonitoWA = tel.replace(/^1?(\d{3})(\d{3})(\d{4})$/, "$1-$2-$3");
   const msg = encodeURIComponent(`Hola, soy ${nombre || "un cliente de la página"}${datosGuardados.tel ? " (" + soloTel(datosGuardados.tel) + ")" : ""}. Te mando el comprobante de mi transferencia de ${dinero(totalConDelivery())}${b.banco ? " a " + b.banco : ""} para mi pedido de la página 👇`);
+  const wa = enlaceWhatsApp(tel, msg);
   return `${cuentaCopiada && !comprobanteWA ? `<div class="guia-banco">👉 Ahora ve a <b>tu banco</b>, transfiere <b>${dinero(totalConDelivery())}</b> y toma una <b>captura</b>. Después toca el botón verde y mándanos la captura por WhatsApp.</div>` : ""}
       <div class="paso-bebe ${comprobanteWA ? "hecho" : cuentaCopiada ? "activo" : ""}"><span class="pp-sub">2</span><b>Manda la captura</b> a nuestro WhatsApp</div>
-      ${cuentaCopiada || comprobanteWA ? `<a class="btn-wa-comp ${comprobanteWA ? "hecho" : "brilla"}" data-acc="comp-wa" href="https://api.whatsapp.com/send?phone=${tel}&text=${msg}" target="_blank" rel="noopener">${comprobanteWA ? "✓ Ya lo mandé · volver a abrir WhatsApp" : "📲 Mandar comprobante por WhatsApp"}</a>
-        <small class="ubic-estado">En WhatsApp toca 📎 → Galería → tu captura → Enviar. Luego vuelve aquí.</small>`
+      ${cuentaCopiada || comprobanteWA ? `<a class="btn-wa-comp ${comprobanteWA ? "hecho" : "brilla"}" data-acc="comp-wa" href="${esc(wa.href)}"${wa.target ? ' target="_blank"' : ""} rel="noopener">${comprobanteWA ? "✓ Ya lo mandé · volver a abrir WhatsApp" : "📲 Mandar comprobante por WhatsApp"}</a>
+        <small class="ubic-estado">En WhatsApp toca 📎 → Galería → tu captura → Enviar. Luego vuelve aquí.</small>
+        <small class="ubic-estado">¿No se abrió WhatsApp? Mándala al <b>${telBonitoWA}</b> <button type="button" class="link-sin-ubic" data-acc="copiar-wa">Copiar número</button></small>`
         : `<small class="ubic-estado">Primero toca <b>Copiar</b> en la cuenta a la que vas a transferir.</small>`}
       ${comprobanteWA ? `<div class="comp-listo"><span>✓ Listo. Ya puedes enviar tu pedido. Lo preparamos cuando confirmemos tu pago.</span></div>` : ""}`;
 }
@@ -1722,16 +1740,7 @@ async function enviarPedido(raiz){
   msg = msg.replace("Quiero hacer este pedido", `Quiero hacer este pedido (#${idPedido})`);
   const numero = String(NEGOCIO.whatsapp).replace(/\D/g, "");          // deja solo los números
   const texto = encodeURIComponent(msg);
-  const esCelular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (esCelular) {
-    // Celular: abre la app de WhatsApp en la misma pestaña
-    window.location.href = `https://api.whatsapp.com/send?phone=${numero}&text=${texto}`;
-  } else {
-    // Computadora: abre WhatsApp Web en otra pestaña (hay que tener la sesión de WhatsApp Web iniciada)
-    const enlace = `https://web.whatsapp.com/send?phone=${numero}&text=${texto}`;
-    const ventana = window.open(enlace, "_blank");
-    if (!ventana) window.location.href = enlace;                         // si el navegador bloquea la pestaña, la abre aquí mismo
-  }
+  abrirWhatsApp(numero, texto);   // @@ENLACE-WHATSAPP
 }
 
 function clicCarrito(e){
@@ -1745,6 +1754,7 @@ function clicCarrito(e){
     case "continuar": vistaCarrito = "datos"; actualizarCarrito(); raiz.scrollTop = 0; break;
     case "volver": vistaCarrito = "lista"; actualizarCarrito(); break;
     case "pago": leerDatos(raiz); pago = b.dataset.v; guardarCheckout(); actualizarCarrito(); break;
+    case "copiar-wa": { const t = String(NEGOCIO.whatsapp).replace(/\D/g, "").replace(/^1/, ""); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "✓ Copiado"; }).catch(() => { b.textContent = t; }); break; }
     case "comp-wa": leerDatos(raiz); comprobanteWA = true; guardarCheckout(); setTimeout(actualizarCarrito, 400); break;   // deja que se abra el enlace de WhatsApp
     case "copiar": e.stopPropagation(); copiarTexto(b.dataset.v); cuentaCopiada = true; { const i = +((b.closest("[data-i]") || {}).dataset || {}).i; if (!isNaN(i)) bancoSel = i; } leerDatos(raiz); guardarCheckout(); actualizarCarrito(); break;
     case "banco": leerDatos(raiz); bancoSel = i; actualizarCarrito(); break;
