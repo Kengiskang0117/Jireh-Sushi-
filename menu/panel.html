@@ -181,6 +181,21 @@ input{width:100%;height:54px;border-radius:14px;border:1px solid var(--borde);ba
 textarea{width:100%;min-height:70px;border-radius:14px;border:1px solid var(--borde);background:#121212;color:var(--texto);font:inherit;padding:12px}
 .caja-codigo{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:#14202E;border:1px solid #2C5A86;color:#CFE6FF;font-size:14px;margin:6px 0}.caja-codigo b{font-size:20px;letter-spacing:.12em;color:#fff}.caja-codigo small{color:#9DB7D1}
 .cod-input{font-size:30px!important;letter-spacing:.4em;text-align:center;height:62px}
+.seg-del{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:#151A22;border:1px solid #2A3646;margin:6px 0}
+.seg-paso{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;padding:7px 0;color:#6E7785;font-size:14.5px;position:relative}
+.seg-paso:not(:last-of-type)::after{content:"";position:absolute;left:14px;top:30px;bottom:-8px;width:2px;background:#2A3646}
+.seg-paso.ok{color:#E8F0FA}.seg-paso.ok::after{background:#1F8A4C}
+.seg-paso.ahora{color:#FFD866;font-weight:800}
+.seg-ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#0E1218;border:2px solid #2A3646;font-size:14px;z-index:1}
+.seg-paso.ok .seg-ico{border-color:#1F8A4C;background:#0F2A1A}.seg-paso.ahora .seg-ico{border-color:#F2C230;animation:latido 1.4s infinite}
+.seg-h{font-size:12.5px;color:#8D97A5}.seg-paso.ahora .seg-h{color:#FFD866}
+.seg-nota{color:#6E7785;margin-top:6px}
+.seg-del.fin{flex-direction:row;align-items:center;gap:12px;background:#0F2A1A;border-color:#1F6B3E}
+.seg-sello{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#1F8A4C;font-size:22px;flex:none}
+.seg-del.fin b{display:block;font-size:17px;color:#7BE3A4}.seg-del.fin small{color:#B9E6C9}
+@keyframes latido{0%,100%{box-shadow:0 0 0 0 rgba(242,194,48,.5)}50%{box-shadow:0 0 0 6px rgba(242,194,48,0)}}
+@media (prefers-reduced-motion:reduce){.seg-paso.ahora .seg-ico{animation:none}}
+.seg-msg{padding:14px 16px;border-radius:14px;background:#151A22;border:1px solid #2A3646;color:#E8F0FA;font-size:16px;margin:6px 0}.seg-msg.camino{background:#14202E;border-color:#2C5A86}
 </style>
 <script src="descuento.js"></script>
 </head>
@@ -454,7 +469,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 /* ---------- @@CHAT: mensajes de los clientes (sala de espera) ---------- */
 let chats = {}, chatsOff = {}, chatsCargados = {};
 /* @@CHAT-APAGADO: false = no se muestra el chat (el dueño lo prefiere así). Igual se lee el comprobante que el cliente sube al pedir. */
-const CHAT_ACTIVO = true;
+const CHAT_ACTIVO = false;   // el dueño no usa el chat: el cliente escribe por WhatsApp
 const vistoChat = id => { try { return +localStorage.getItem("pchat-" + id) || 0; } catch(e) { return 0; } };
 /* @@COMPROBANTE-PANEL: la foto del comprobante que el cliente subió al hacer el pedido (o luego por el chat) */
 const comprobanteDe = p => p.pago === "Transferencia" ? ((chats[p.id] || []).filter(m => m.de === "cliente" && m.foto).pop() || null) : null;
@@ -484,7 +499,20 @@ function escucharChats(){
   });
 }
 /* En la cocina, los pedidos de delivery los marca "Entregado" solo el delivery, con el código del cliente */
-function cajaCodigo(p){ return `<div class="caja-codigo"><span>🔑 Código de entrega: <b>${codigoEntrega(p.id)}</b></span><small>El delivery lo marca como entregado escribiendo este código, que el cliente ve en su pantalla. Dáselo al delivery solo si el cliente no lo encuentra.</small></div>`; }
+/* @@SEGUIMIENTO-DELIVERY: en la cocina, en vez del código, se ve por dónde va el pedido de delivery (paso a paso, con la hora) */
+function cajaCodigo(p){ return seguimientoDelivery(p); }
+function completadoHTML(p){
+  const h = p.entregado && p.entregado !== true ? hora(p.entregado) : "";
+  return `<div class="seg-del fin"><div class="seg-sello">✅</div><div><b>Pedido completado</b><small>${p.repartidor ? "Lo entregó " + esc(p.repartidor) : "Entregado"}${h ? " a las " + h : ""}${p.pago !== "Transferencia" ? (p.pagado ? " · 💵 cobrado" : " · ⚠️ falta marcar cobrado") : ""}</small></div></div>`;
+}
+function seguimientoDelivery(p){   // un solo mensaje claro de dónde va el pedido de delivery
+  if (p.estado === "entregado") return completadoHTML(p);
+  const quien = esc(p.repartidor || "El delivery");
+  const msg = p.estado === "en_camino" ? `🛵 <b>${quien}</b> está llevando el pedido`
+    : p.recogiendo ? `✋ <b>${quien}</b> va a buscar el pedido al local`
+    : `📦 Listo · esperando que un delivery lo tome`;
+  return `<div class="seg-msg ${p.estado === "en_camino" ? "camino" : ""}">${msg}</div>`;
+}
 function chatHTML(p){
   if (!CHAT_ACTIVO) return "";
   const l = chats[p.id] || [];
@@ -589,7 +617,7 @@ function pintar(){
       <button class="pedido ${p.estado === "nuevo" ? "nuevo" : ""}" data-abrir="${esc(p.id)}">
         <span class="num">#${esc(p.codigo)}</span>
         <span class="info"><b>${esc(p.nombre)}${p.prueba ? ` <span class="nprueba">🧪 prueba</span>` : ""}${p.eliminado ? ` <span class="nprueba">eliminado</span>` : ""}</b>
-          ${debeDevolver(p) ? `<span class="ncomp no">💸 Devolver dinero</span>` : p.estado === "rechazado" ? "" : p.pago === "Transferencia" ? (p.pagado ? `<span class="ncomp ok">✅ Pagado</span>` : comprobanteDe(p) ? `<span class="ncomp">🧾 Revisar pago</span>` : `<span class="ncomp no">🧾 Sin comprobante</span>`) : ""}
+          ${debeDevolver(p) ? `<span class="ncomp no">💸 Devolver dinero</span>` : p.estado === "rechazado" ? "" : p.pago === "Transferencia" ? (p.pagado ? `<span class="ncomp ok">✅ Pagado</span>` : comprobanteDe(p) ? `<span class="ncomp">🧾 Revisar pago</span>` : `<span class="ncomp">📲 Revisar pago (WhatsApp)</span>`) : ""}
           ${sinLeer(p.id) ? `<span class="nmsj">💬 ${sinLeer(p.id)} ${sinLeer(p.id) > 1 ? "nuevos" : "nuevo"}</span>` : ""}
           <small>${p.modo === "delivery" ? "🛵 Delivery" : "🥡 Para recoger"} · ${hora(p.creado)} · ${dinero(p.total)}</small>
           ${p.estado === "preparando" && p.listoEn ? `<span class="tiempo">⏱️ <span data-fin="${ms(p.listoEn)}">--:--</span></span>` : ""}</span>
@@ -657,7 +685,7 @@ function pintarPedido(p){
       : `<div class="botones"><button class="btn verde" data-acc="entregado">📦 Entregado</button></div>`}`;
   if (p.estado === "en_camino") acciones = entrega ? `<p class="ayuda" style="margin:0 0 8px">🛵 ${esc(p.repartidor || "El delivery")} va en camino.</p>${cajaCodigo(p)}`
     : `<div class="botones"><button class="btn verde" data-acc="entregado">📦 Entregado</button></div>`;
-  if (p.estado === "entregado" || p.estado === "rechazado") acciones = `<div class="botones"><button class="btn borde" data-acc="reabrir">Reabrir pedido</button></div>`;
+  if (p.estado === "entregado" || p.estado === "rechazado") acciones = (p.estado === "entregado" && entrega ? seguimientoDelivery(p) : "") + `<div class="botones"><button class="btn borde" data-acc="reabrir">Reabrir pedido</button></div>`;
 
   $("#app").innerHTML = `
     <button class="volver" data-acc="volver">← Pedidos de hoy</button>
@@ -690,9 +718,10 @@ function pintarPedido(p){
     </div>` : ""}
     ${p.pago === "Transferencia" && p.estado !== "rechazado" ? (() => { const c = comprobanteDe(p); return `<div class="caja-pago ${p.pagado ? "ok" : ""}">
       <h2 style="margin:0 0 8px">🧾 Pago por transferencia · ${esc(p.totalTexto || dinero(p.total))}${p.banco ? " · " + esc(p.banco) : ""}</h2>
-      ${c ? `<a href="${esc(fotoSegura(c.foto))}" target="_blank" rel="noopener"><img src="${esc(fotoSegura(c.foto))}" alt="Comprobante"></a>` : `<p style="margin:0;color:var(--amarillo)">Todavía no hay comprobante.</p>`}
+      ${c ? `<a href="${esc(fotoSegura(c.foto))}" target="_blank" rel="noopener"><img src="${esc(fotoSegura(c.foto))}" alt="Comprobante"></a>`
+          : p.pagado ? "" : `<p style="margin:0;color:var(--amarillo)">📲 El comprobante te llegó por <b>WhatsApp</b>: búscalo en el chat de <b>${esc(p.nombre || "el cliente")}</b> (${esc(telBonito(p.tel))}).</p>`}
       ${p.pagado ? `<p style="margin:8px 0 0;color:#7BE3A4;font-weight:800">✅ Pago confirmado</p>`
-        : c ? `<p class="ayuda" style="margin:8px 0">Mira en tu banco si llegó el dinero.</p><button class="btn verde" data-acc="pago">✅ Sí llegó el dinero</button>` : ""}
+        : `<p class="ayuda" style="margin:8px 0">${c ? "Mira en tu banco si llegó el dinero y toca:" : "Cuando te llegue el comprobante y veas el dinero en tu banco, toca:"}</p><button class="btn verde" data-acc="pago">✅ Sí llegó el dinero</button>`}
     </div>`; })() : ""}
     ${p.estado === "preparando" && p.listoEn ? `<div class="reloj" data-reloj="${ms(p.listoEn)}"><span style="font-size:30px">⏱️</span><div><b data-fin="${ms(p.listoEn)}">--:--</b><small>Tiempo de preparación (${p.minutos} min)</small></div></div>` : ""}
     ${acciones}
@@ -773,6 +802,7 @@ function pintarEntrega(p){
        <div class="botones"><button class="btn" data-acc="d-tomar">🔁 ${esc(p.repartidor)} no puede · lo tomo yo</button></div>`
     : `<p class="ayuda" style="margin:0 0 8px">✋ Lo tomaste tú. Cuando tengas el pedido en la mano:</p>
        <div class="botones"><button class="btn rojo" data-acc="d-camino">📦 Ya lo recogí · salgo para el cliente</button></div>`;
+  if (p.estado === "entregado") acciones = completadoHTML(p);
   if (p.estado === "en_camino") acciones = p.repartidor && p.repartidor !== nombreUsuario()
     ? `<p class="ayuda" style="margin:0 0 8px">🛵 Lo lleva <b>${esc(p.repartidor)}</b>.</p>`
     : pidiendoCodigo === p.id
@@ -1293,7 +1323,7 @@ document.addEventListener("click", e => {
       break;
     }
     case "listo":
-      cambiar(p, { estado: "listo" }, { estado: "listo" }, "Marcado como listo");
+      cambiar(p, { estado: "listo", listoMarcado: new Date() }, { estado: "listo" }, "Marcado como listo");
       if (p.modo === "delivery") avisarCloudflare(p.id, "listo");   // le suena al delivery aunque tenga la app cerrada
       if (AVISOS_WA && p.modo !== "delivery") abrirWA(telWA(p.tel), llenar(MSG.listoLlevar, p));
       break;
@@ -1310,7 +1340,7 @@ document.addEventListener("click", e => {
     case "grupo": abrirWA("", mensajeDelivery(p)); break;
     case "wa": abrirWA(telWA(p.tel), `Hola ${(p.nombre || "").split(/\s+/)[0]}, te escribimos de Jireh Sushi sobre tu pedido #${p.codigo}. `); break;
     case "seguimiento": abrirWA(telWA(p.tel), `Sigue tu pedido #${p.codigo} en vivo aquí: ${enlaceSeguimiento(p.id)}`); break;
-    case "d-tomar": cambiar(p, { recogiendo: true, repartidor: nombreUsuario() }, { recogiendo: true }, "✋ Tomado · ve a buscarlo al local"); break;
+    case "d-tomar": cambiar(p, { recogiendo: true, repartidor: nombreUsuario(), tomado: new Date() }, { recogiendo: true }, "✋ Tomado · ve a buscarlo al local"); break;
     case "d-camino": {   // el delivery ya recogió el pedido: sale y el cliente ve el motorcito
       const viaje = Math.min(40, Math.max(10, Math.round((Number(p.km) || 3) * 3 + 5)));
       const salio = enMinutos(0);

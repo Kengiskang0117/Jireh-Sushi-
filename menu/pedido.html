@@ -90,6 +90,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#3A
 body{padding-bottom:90px}
 .pie{color:#6E6862;font-size:12px;margin-top:18px}
 /* @@FIN: pantalla ordenada cuando el pedido se cancela o no se pudo hacer */
+.comp-wa{display:flex;flex-direction:column;gap:8px;text-align:left;background:rgba(242,194,48,.10);border:2px solid #F2C230;border-radius:16px;padding:14px;margin:0 0 14px;font-size:14.5px;line-height:1.45}.comp-wa b:first-child{color:#FFD866;font-size:16px}.comp-wa .btn{margin:4px 0 0;background:#25d366;color:#04210f;text-align:center;font-weight:800}
 .codigo-entrega{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:16px;background:#14202E;border:1px solid #2C5A86;margin:0 0 14px;color:#CFE6FF;font-size:14px}.codigo-entrega b{font-size:34px;letter-spacing:.25em;color:#fff;line-height:1.1}.codigo-entrega small{color:#9DB7D1;font-size:12.5px;text-align:center}
 .ubic-wa{display:flex;flex-direction:column;gap:8px;text-align:left;background:rgba(37,211,102,.08);border:1px solid rgba(37,211,102,.45);border-radius:16px;padding:14px;margin:0 0 14px;font-size:14px;line-height:1.45}
 .ubic-wa b:first-child{color:#7BE3A4;font-size:15px}.ubic-wa .btn{margin:4px 0 0;background:#25d366;color:#04210f;text-align:center}
@@ -156,7 +157,7 @@ const TEXTOS = {
   en_camino: [["Tu pedido va saliendo 🛵", "El delivery ya arrancó"],
               ["Ya va por el camino 🛵", "Pendiente al teléfono"],
               ["¡Casi llega! 📍", "Ten el teléfono a mano"]],
-  entregado: ["¡Pedido entregado! 🎉", "Buen provecho, gracias por pedir en Jireh Sushi"],
+  entregado: ["¡Pedido completado! ✅", "Buen provecho, gracias por pedir en Jireh Sushi 🎉"],
   rechazado: ["Lo sentimos 😔", "No pudimos preparar tu pedido."],
   noExiste: "No encontramos este pedido. Revisa el enlace o escríbenos por WhatsApp."
 };
@@ -254,6 +255,19 @@ let verResumen = false;
 /* @@UBICACION-WHATSAPP: si el cliente no pudo poner la ubicación (ej. desde Instagram), aquí la manda por WhatsApp */
 /* @@CODIGO-ENTREGA: el mismo cálculo que en panel.html (4 cifras que salen del número interno del pedido) */
 const codigoEntrega = x => { let h = 2166136261; for (const c of String(x) + "·jireh") { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return String(1000 + h % 9000); };
+/* @@COMPROBANTE-WHATSAPP: si pagó por transferencia, el último paso es mandar la captura al WhatsApp del dueño.
+   Sale arriba del todo hasta que el dueño confirma el pago y acepta el pedido. */
+const COMPROBANTE_WHATSAPP = false;   // false = el comprobante se sube en la página (no hace falta mandarlo por WhatsApp)
+function compWaHTML(s){
+  if (!COMPROBANTE_WHATSAPP || !s || s.pago !== "Transferencia" || s.estado !== "nuevo") return "";
+  let r = null; try { r = (JSON.parse(localStorage.getItem("jireh-resumenes") || "{}") || {})[id]; } catch(e) {}
+  const total = r && r.total ? "RD$ " + Number(r.total).toLocaleString("en-US") : "";
+  const tel = String(NEGOCIO.whatsapp).replace(/\D/g, "");
+  const msg = encodeURIComponent(`Hola, soy ${s.nombre || (r && r.nombre) || ""}. Pagué por transferencia el pedido #${s.codigo || ""}${total ? " (" + total + ")" : ""}. Aquí va el comprobante 👇`);
+  return `<div class="comp-wa"><b>📲 Último paso: mándanos el comprobante</b>
+    <span>Toca el botón y en WhatsApp adjunta la <b>captura de tu transferencia</b> (📎 → Galería). Preparamos tu pedido cuando nos llegue.</span>
+    <a class="btn" href="https://api.whatsapp.com/send?phone=${tel}&text=${msg}" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a></div>`;
+}
 function ubicWaHTML(s){
   let r = null; try { r = (JSON.parse(localStorage.getItem("jireh-resumenes") || "{}") || {})[id]; } catch(e) {}
   if (!r || !r.ubicPendiente || !s || s.modo !== "delivery" || ["en_camino", "entregado", "rechazado"].includes(s.estado)) return "";
@@ -316,6 +330,7 @@ function pintar(s){
   app.innerHTML = `
     <div class="top"><img src="fotos/logo.png" alt="Jireh Sushi"><div><h1>${s.nombre ? esc(nombreBonito(s.nombre)) + ", t" : "T"}u pedido #${esc(s.codigo)}</h1><small>${delivery ? "Delivery" : "Para recoger"}</small></div></div>
     ${ubicWaHTML(s)}
+    ${compWaHTML(s)}
     ${delivery && !rechazado && s.estado !== "entregado" ? `<div class="codigo-entrega"><span>🔑 Tu código de entrega</span><b>${codigoEntrega(id)}</b><small>Dáselo al delivery cuando te entregue el pedido. Sin este código no se puede marcar como entregado.</small></div>` : ""}
     ${rechazado ? (s.canceladoCliente
         ? finHTML({ ico: "👍", titulo: "Pedido cancelado", texto: "Listo, cancelaste tu pedido.", transferencia: s.pago === "Transferencia", codigo: s.codigo })
@@ -409,7 +424,7 @@ let chatMsjs = [], chatEnviar = null, chatListo = false;
 const vistoKey = "chat-visto-" + (id || "demo");
 const horaMsj = m => { const t = ms(m.creado) || Date.now(); return new Date(t).toLocaleTimeString("es-DO", { hour: "numeric", minute: "2-digit" }); };
 /* @@CHAT-APAGADO: el dueño prefiere sin chat. false = no hay chat; el cliente tiene el botón de WhatsApp. true = vuelve el chat. */
-const CHAT_ACTIVO = true;
+const CHAT_ACTIVO = false;   // el dueño no usa el chat: el cliente escribe por WhatsApp
 function montarChat(){
   if (!CHAT_ACTIVO) return;
   if (chatListo || (!id && !demo)) return; chatListo = true;

@@ -439,6 +439,21 @@ a.pie-dato:hover{border-color:var(--acento)}
 .falta-item{border:1px solid #8A6D1A;background:transparent;color:#FFD866;border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 .ubic-estado.emergencia{color:#9A948C}
 .bancos .paso-pago b{display:inline;font-family:inherit;font-size:inherit;color:#fff}.bancos .paso-pago b.monto{font-size:19px;color:#FF4D55}
+/* @@PAGO-BEBE */
+.paso-bebe{display:block;font-size:15px;line-height:1.5;color:#9A948C;padding:4px 0}
+.paso-bebe.activo{color:#fff}.paso-bebe.hecho{color:#7BE3A4}.paso-bebe.hecho .pp-sub{background:#1F8A4C}
+.paso-bebe b{font-weight:800}.paso-bebe b.monto{color:#FF4D55;font-size:18px}
+.copiar.grande{padding:10px 14px;font-weight:800;font-size:14px}
+.guia-banco{padding:12px;border-radius:12px;background:#14202E;border:1px solid #2C5A86;color:#CFE6FF;font-size:14.5px;line-height:1.45}
+.subir-comp{height:58px!important;font-size:16px!important}
+.subir-comp.brilla{animation:brilla 1.3s ease-in-out infinite}
+@keyframes brilla{0%,100%{box-shadow:0 0 0 0 rgba(227,18,27,.55)}50%{box-shadow:0 0 0 8px rgba(227,18,27,0)}}
+@media (prefers-reduced-motion:reduce){.subir-comp.brilla{animation:none}}
+.btn-wa-comp{display:flex;align-items:center;justify-content:center;height:58px;border-radius:999px;background:#25d366;color:#04210f;font-weight:900;font-size:16px;text-decoration:none;text-align:center;padding:0 16px}
+.btn-wa-comp.hecho{background:transparent;border:2px solid #25d366;color:#7BE3A4;font-size:14.5px}
+.btn-wa-comp.brilla{animation:brillaVerde 1.3s ease-in-out infinite}
+@keyframes brillaVerde{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.6)}50%{box-shadow:0 0 0 8px rgba(37,211,102,0)}}
+@media (prefers-reduced-motion:reduce){.btn-wa-comp.brilla{animation:none}}
 </style>
 </head>
 <body>
@@ -599,7 +614,8 @@ const NEGOCIO = {
   deliveryMinimo: 50,      // @@DELIVERY-CERCA: menos de 1 km (se muestra en metros) = RD$ 50
   deliveryDesde1km: 100,   // de 1 km en adelante: mínimo RD$ 100 (y RD$ 30 por km si sale más)
   factorCalles: 1.3,       // distancia en línea recta × 1.3 ≈ distancia por las calles
-  deliveryMaxKm: 20,       // más lejos de esto: el delivery se coordina con el cliente por WhatsApp
+  deliveryMaxKm: 20,
+  comprobanteWhatsApp: true,    // true = el cliente manda el comprobante al WhatsApp del dueño antes de poder enviar el pedido · false = sube la foto aquí   // @@COMPROBANTE-WHATSAPP: el comprobante de la transferencia se manda al WhatsApp del dueño (no se sube en la página)       // más lejos de esto: el delivery se coordina con el cliente por WhatsApp
   /* @@ZONAS: si el GPS no funciona (ej. dentro de Instagram), el cliente elige su sector y ya sabe el precio del delivery.
      El dueño los cambia en el panel: ⚙️ Administrar → 🛵 Sectores. Estos son los de inicio. */
   zonas: []   // vacío = no se usan sectores (Jireh solo usa el GPS). Para otro negocio: [{ n: "Sector", p: 150 }, …]
@@ -1083,6 +1099,17 @@ let bancoSel = 0;              // banco que eligió el cliente para transferir
 /* @@PAGO-OBLIGATORIO: con Transferencia, el cliente tiene que subir la foto del comprobante ANTES de enviar el pedido.
    La foto se manda sola al chat del pedido (el equipo la ve en el panel). Efectivo no pide nada. */
 let comprobanteFoto = null, comprobanteEstado = "";
+let cuentaCopiada = false;
+let comprobanteWA = false;   // @@COMPROBANTE-WHATSAPP: ya tocó "Mandar comprobante por WhatsApp"   // @@PAGO-BEBE: después de Copiar, le decimos "ve a tu banco y vuelve" y el botón de la foto brilla
+/* @@NO-PIERDE-NADA: si el cliente sale al banco y el teléfono recarga la página, vuelve justo donde iba (ubicación, pago, foto) */
+const CLAVE_CHECKOUT = "jireh-checkout";
+function guardarCheckout(){
+  try { sessionStorage.setItem(CLAVE_CHECKOUT, JSON.stringify({ t: Date.now(), modo, pago, bancoSel, cuentaCopiada, comprobanteWA, ubic, ubicTexto, d: datosGuardados, foto: comprobanteFoto })); }
+  catch(e) { try { sessionStorage.setItem(CLAVE_CHECKOUT, JSON.stringify({ t: Date.now(), modo, pago, bancoSel, cuentaCopiada, comprobanteWA, ubic, ubicTexto, d: datosGuardados })); } catch(_) {} }
+}
+function borrarCheckout(){ try { sessionStorage.removeItem(CLAVE_CHECKOUT); } catch(e) {} }
+let checkoutGuardado = null;
+try { const x = JSON.parse(sessionStorage.getItem(CLAVE_CHECKOUT) || "null"); if (x && Date.now() - x.t < 60 * 60000) checkoutGuardado = x; } catch(e) {}
 const limpiarError = () => document.querySelectorAll("#f-error").forEach(e => e.textContent = "");
 const totalListo = () => modo !== "delivery" || !NEGOCIO.soloUbicacion || !!(ubic && !ubic.aprox && !ubic.lejos) || conZona();   // ya se sabe el total exacto
 function reducirFoto(f){
@@ -1105,7 +1132,7 @@ document.addEventListener("change", async e => {
   limpiarError(); comprobanteEstado = "Cargando la foto…"; actualizarCarrito();
   try { comprobanteFoto = await reducirFoto(f); comprobanteEstado = ""; }
   catch(err) { comprobanteFoto = null; comprobanteEstado = "No se pudo leer esa foto. Prueba con otra (captura de pantalla o foto)."; }
-  actualizarCarrito();
+  guardarCheckout(); actualizarCarrito();
 });
 
 /* ---------- @@CALCULO-DELIVERY — distancia y costo ---------- */
@@ -1209,6 +1236,7 @@ function fijarPunto(punto, precision, movido){
   const { km, costo, lejos } = calcularDelivery(punto);
   ubicBuscando = false;
   ubic = { ...punto, km, lejos, costo, precision: precision || (ubic && ubic.precision) || 0, movido: !!movido };
+  setTimeout(guardarCheckout, 0);
   limpiarError(); ubicEstado = ""; ubicFallo = false; ubicTexto = ""; ubicPendiente = false;
   actualizarCarrito();
   nombreDelPunto(punto).then(t => { ubicTexto = t; actualizarCarrito(); });
@@ -1387,9 +1415,24 @@ function faltantes(){
   if ((d.tel || "").replace(/\D/g, "").length < 10) f.push(["f-tel", "Tu teléfono"]);
   if (modo === "delivery" && NEGOCIO.soloUbicacion && !(gpsListo() && !ubic.lejos)) f.push(["paso-ubic", "Tu ubicación"]);
   if (modo === "local" && !(d.mesa || "").trim()) f.push(["f-mesa", "El número de mesa"]);
-  if (pago === "Transferencia" && !comprobanteFoto) f.push(["paso-pago", "La foto del comprobante"]);
+  if (pago === "Transferencia" && !NEGOCIO.comprobanteWhatsApp && !comprobanteFoto) f.push(["paso-pago", "La foto del comprobante"]);
+  if (pago === "Transferencia" && NEGOCIO.comprobanteWhatsApp && !comprobanteWA) f.push(["paso-pago", "Mandar el comprobante por WhatsApp"]);
   return f;
 }
+/* @@COMPROBANTE-WHATSAPP: después de copiar la cuenta sale el botón para mandar el comprobante al WhatsApp del dueño.
+   Solo después de tocarlo puede enviar el pedido. El dueño confirma el pago en el panel cuando le llega. */
+function pasoComprobanteWA(){
+  const b = NEGOCIO.bancos[bancoSel] || {}, tel = String(NEGOCIO.whatsapp).replace(/\D/g, "");
+  const nombre = (datosGuardados.nombre || "").trim();
+  const msg = encodeURIComponent(`Hola, soy ${nombre || "un cliente de la página"}${datosGuardados.tel ? " (" + soloTel(datosGuardados.tel) + ")" : ""}. Te mando el comprobante de mi transferencia de ${dinero(totalConDelivery())}${b.banco ? " a " + b.banco : ""} para mi pedido de la página 👇`);
+  return `${cuentaCopiada && !comprobanteWA ? `<div class="guia-banco">👉 Ahora ve a <b>tu banco</b>, transfiere <b>${dinero(totalConDelivery())}</b> y toma una <b>captura</b>. Después toca el botón verde y mándanos la captura por WhatsApp.</div>` : ""}
+      <div class="paso-bebe ${comprobanteWA ? "hecho" : cuentaCopiada ? "activo" : ""}"><span class="pp-sub">2</span><b>Manda la captura</b> a nuestro WhatsApp</div>
+      ${cuentaCopiada || comprobanteWA ? `<a class="btn-wa-comp ${comprobanteWA ? "hecho" : "brilla"}" data-acc="comp-wa" href="https://api.whatsapp.com/send?phone=${tel}&text=${msg}" target="_blank" rel="noopener">${comprobanteWA ? "✓ Ya lo mandé · volver a abrir WhatsApp" : "📲 Mandar comprobante por WhatsApp"}</a>
+        <small class="ubic-estado">En WhatsApp toca 📎 → Galería → tu captura → Enviar. Luego vuelve aquí.</small>`
+        : `<small class="ubic-estado">Primero toca <b>Copiar</b> en la cuenta a la que vas a transferir.</small>`}
+      ${comprobanteWA ? `<div class="comp-listo"><span>✓ Listo. Ya puedes enviar tu pedido. Lo preparamos cuando confirmemos tu pago.</span></div>` : ""}`;
+}
+function textoEnviar(){ const f = faltantes(); return f.length ? "Falta: " + f[0][1].toLowerCase() : "Enviar pedido · " + dinero(totalConDelivery()); }
 function faltaHTML(){
   const f = faltantes();
   return f.length ? `<div class="falta-lista" id="falta-lista"><b>Para enviar te falta:</b>${f.map(([id, t]) => `<button type="button" class="falta-item" data-ir="${id}">${t}</button>`).join("")}</div>`
@@ -1418,23 +1461,23 @@ function bloqueUbicacion(){
     </div>`;
 }
 function bloquePago(n){
-  const listoPago = pago === "Efectivo" || (pago === "Transferencia" && !!comprobanteFoto);
+  const listoPago = pago === "Efectivo" || (pago === "Transferencia" && (NEGOCIO.comprobanteWhatsApp ? comprobanteWA : !!comprobanteFoto));
   let detalle = "";
   if (pago === "Efectivo") detalle = `${totalListo() ? `<div class="total-pagar">Pagas al recibir: <b>${dinero(totalConDelivery())}</b></div>` : ""}
       <div class="campo"><label for="f-cambio">¿Con cuánto pagas? (para llevarte el cambio)</label><input id="f-cambio" type="text" inputmode="numeric" placeholder="${NEGOCIO.moneda} 2,000" value="${esc(datosGuardados.cambio)}"></div>`;
   else if (pago === "Transferencia" && !totalListo()) detalle = `<div class="total-pagar falta">📍 Primero pon tu ubicación (paso 2) para saber cuánto transferir.</div>`;
   else if (pago === "Transferencia") detalle = `<div class="bancos">
-      <p class="paso-pago"><span class="pp-sub">1</span> Transfiere exactamente <b class="monto">${dinero(totalConDelivery())}</b> a esta cuenta:</p>
+      <div class="paso-bebe ${cuentaCopiada ? "hecho" : "activo"}"><span class="pp-sub">1</span><b>Copia la cuenta</b> y transfiere exactamente <b class="monto">${dinero(totalConDelivery())}</b></div>
       ${NEGOCIO.bancos.map((b, i) => `<div class="banco${bancoSel === i ? " activa" : ""}" data-acc="banco" data-i="${i}" role="radio" aria-checked="${bancoSel === i}" tabindex="0">
         <span class="marca-sel"></span>
         <span class="datos"><b>${esc(b.banco)}</b><span>${esc(b.tipo)} · ${esc(b.numero)}</span><span>${esc(b.titular)}</span></span>
-        <button class="copiar" data-acc="copiar" data-v="${esc(b.numero)}">Copiar</button>
+        <button class="copiar grande" data-acc="copiar" data-v="${esc(b.numero)}">🏦 Copiar</button>
       </div>`).join("")}
-      <p class="paso-pago"><span class="pp-sub">2</span> En tu app del banco, toma una <b>captura</b> del comprobante.</p>
-      <p class="paso-pago"><span class="pp-sub">3</span> Súbela aquí:</p>
-      <label class="${comprobanteFoto ? "btn-borde" : "btn-acento"} subir-comp">📎 ${comprobanteFoto ? "Cambiar foto" : "Subir foto del comprobante"}<input class="f-comp-foto" type="file" accept="image/*" hidden></label>
+      ${NEGOCIO.comprobanteWhatsApp ? pasoComprobanteWA() : `${cuentaCopiada && !comprobanteFoto ? `<div class="guia-banco">👉 Ahora ve a <b>tu banco</b>, transfiere <b>${dinero(totalConDelivery())}</b>, toma una <b>captura</b> y vuelve aquí. Tu pedido te espera 👇</div>` : ""}
+      <div class="paso-bebe ${comprobanteFoto ? "hecho" : cuentaCopiada ? "activo" : ""}"><span class="pp-sub">2</span><b>Sube la captura</b> de tu transferencia</div>
+      <label class="${comprobanteFoto ? "btn-borde" : "btn-acento"} subir-comp ${cuentaCopiada && !comprobanteFoto ? "brilla" : ""}">${comprobanteFoto ? "📸 Cambiar foto" : "📸 Ya pagué: subir foto del comprobante"}<input class="f-comp-foto" type="file" accept="image/*" hidden></label>
       ${comprobanteEstado ? `<small class="ubic-estado aviso">${esc(comprobanteEstado)}</small>`
-        : comprobanteFoto ? `<div class="comp-listo"><img src="${comprobanteFoto}" alt="Comprobante"><span>✓ Comprobante listo</span></div>` : ""}
+        : comprobanteFoto ? `<div class="comp-listo"><img src="${comprobanteFoto}" alt="Comprobante"><span>✓ Comprobante listo. Ya puedes enviar tu pedido.</span></div>` : ""}`}
     </div>`;
   return `<div class="pp-paso" id="paso-pago">${pasoCab(n, "¿Cómo vas a pagar?", listoPago)}
       <div class="opciones" role="radiogroup" aria-label="Método de pago">
@@ -1475,7 +1518,7 @@ function htmlDatos(){
       ${modo === "local" && NEGOCIO.panelDemo ? `<button class="btn-acento" data-acc="cocina" style="height:54px;width:100%">Enviar pedido a la cocina</button>` : ""}
       <button class="${modo === "local" && NEGOCIO.panelDemo ? "btn-borde" : "btn-acento"}" data-acc="enviar" style="height:56px;width:100%">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-        Enviar pedido · ${dinero(totalConDelivery())}
+        <span class="txt-enviar">${textoEnviar()}</span>
       </button>
     </div>`;
 }
@@ -1530,7 +1573,10 @@ function validar(raiz, paraCocina){
     if (!gpsListo()) { err.textContent = "📍 Falta tu ubicación: toca «Usar mi ubicación actual»."; irA(raiz, "paso-ubic"); return null; }
     if (ubic.lejos) { err.textContent = "Estás fuera de nuestra zona de delivery. Escríbenos por WhatsApp."; irA(raiz, "paso-ubic"); return null; }
   }
-  if (pago === "Transferencia" && !comprobanteFoto && !paraCocina && !porWhatsApp) {   // @@PAGO-OBLIGATORIO: sin comprobante no pasa
+  if (pago === "Transferencia" && NEGOCIO.comprobanteWhatsApp && !comprobanteWA && !paraCocina && !porWhatsApp) {
+    err.textContent = "📲 Falta mandar el comprobante por WhatsApp (botón verde)."; irA(raiz, "paso-pago"); return null;
+  }
+  if (pago === "Transferencia" && !comprobanteFoto && !paraCocina && !porWhatsApp && !NEGOCIO.comprobanteWhatsApp) {   // @@PAGO-OBLIGATORIO: sin comprobante no pasa
     err.textContent = "📎 Falta la foto del comprobante de la transferencia."; irA(raiz, "paso-pago"); return null;
   }
   if (modo === "delivery" && NEGOCIO.soloUbicacion) d.dir = gpsListo() ? (ubicTexto || "Ubicación compartida por GPS (ver mapa)") : "📍 La manda por WhatsApp";
@@ -1660,7 +1706,7 @@ async function enviarPedido(raiz){
         catch(e) { console.warn("No se pudo mandar el comprobante; el cliente lo puede subir en el chat.", e); }
         comprobanteFoto = null;
       }
-      carrito = []; guardar(); vistaCarrito = "registrado"; actualizarCarrito();
+      carrito = []; guardar(); borrarCheckout(); cuentaCopiada = false; comprobanteWA = false; vistaCarrito = "registrado"; actualizarCarrito();
       if (!NEGOCIO.pedidoPorWhatsApp) {   // @@SALA-DE-ESPERA: directo a la pantalla del pedido (como Uber)
         enviando = false;
         location.href = "pedido.html?id=" + encodeURIComponent(id) + "&nuevo=1";
@@ -1698,8 +1744,9 @@ function clicCarrito(e){
     case "quitar": cambiarCantidad(i, -carrito[i].cant); break;
     case "continuar": vistaCarrito = "datos"; actualizarCarrito(); raiz.scrollTop = 0; break;
     case "volver": vistaCarrito = "lista"; actualizarCarrito(); break;
-    case "pago": leerDatos(raiz); pago = b.dataset.v; actualizarCarrito(); break;
-    case "copiar": e.stopPropagation(); copiarTexto(b.dataset.v); break;
+    case "pago": leerDatos(raiz); pago = b.dataset.v; guardarCheckout(); actualizarCarrito(); break;
+    case "comp-wa": leerDatos(raiz); comprobanteWA = true; guardarCheckout(); setTimeout(actualizarCarrito, 400); break;   // deja que se abra el enlace de WhatsApp
+    case "copiar": e.stopPropagation(); copiarTexto(b.dataset.v); cuentaCopiada = true; { const i = +((b.closest("[data-i]") || {}).dataset || {}).i; if (!isNaN(i)) bancoSel = i; } leerDatos(raiz); guardarCheckout(); actualizarCarrito(); break;
     case "banco": leerDatos(raiz); bancoSel = i; actualizarCarrito(); break;
     case "ubicacion": leerDatos(raiz); pedirUbicacion(); break;
     case "abrir-navegador": leerDatos(raiz); location.href = enlaceNavegador(); break;
@@ -1713,7 +1760,7 @@ function clicCarrito(e){
 $("#carrito-lateral").addEventListener("click", clicCarrito);
 // Teléfono: solo números y máximo 10 (849 884 6470). Si pegan +1 o 1 delante, se quita.
 function soloTel(t){ let n = String(t || "").replace(/\D/g, ""); if (n.length === 11 && n[0] === "1") n = n.slice(1); return n.slice(0, 10); }
-function escribirDatos(e){ if (e.target.id === "f-tel") { const n = soloTel(e.target.value); if (n !== e.target.value) e.target.value = n; } if (e.target.closest("#f-nombre,#f-tel,#f-cambio,#f-mesa,#f-dir,#f-ref,#f-comprobante,#f-notas")) { leerDatos(e.currentTarget); const fl = e.currentTarget.querySelector("#falta-lista"); if (fl) fl.outerHTML = faltaHTML(); } }
+function escribirDatos(e){ if (e.target.id === "f-tel") { const n = soloTel(e.target.value); if (n !== e.target.value) e.target.value = n; } if (e.target.closest("#f-nombre,#f-tel,#f-cambio,#f-mesa,#f-dir,#f-ref,#f-comprobante,#f-notas")) { leerDatos(e.currentTarget); const fl = e.currentTarget.querySelector("#falta-lista"); if (fl) fl.outerHTML = faltaHTML(); const te = e.currentTarget.querySelector(".txt-enviar"); if (te) te.textContent = textoEnviar(); clearTimeout(window.__gc); window.__gc = setTimeout(guardarCheckout, 400); } }
 ["#carrito-lateral","#carrito-movil"].forEach(s => { $(s).addEventListener("input", escribirDatos); $(s).addEventListener("change", escribirDatos); });
 document.addEventListener("change", e => {   // @@ZONAS: eligió su sector
   if (e.target.id !== "f-zona") return;
@@ -2001,8 +2048,21 @@ function irACategoriaDeLaPortada(){
   const ir = () => { marcarPestana(id); scrollPorClic = true; sec.scrollIntoView({ block: "start" }); setTimeout(() => scrollPorClic = false, 400); };
   setTimeout(ir, 60); setTimeout(ir, 700); setTimeout(ir, 1500);   // varias veces: las fotos de arriba pueden mover la página mientras cargan
 }
+if (checkoutGuardado && carrito.length && !vieneDeApp) {   // @@NO-PIERDE-NADA: volvió del banco y la página se había recargado
+  const x = checkoutGuardado;
+  if (x.modo && TEXTO_MODO[x.modo]) modo = x.modo;
+  if (x.pago && NEGOCIO.pagos.includes(x.pago)) pago = x.pago;
+  if (typeof x.bancoSel === "number") bancoSel = x.bancoSel;
+  cuentaCopiada = !!x.cuentaCopiada; comprobanteWA = !!x.comprobanteWA; if (x.foto) comprobanteFoto = x.foto;
+  if (x.ubic && x.ubic.lat) { ubic = x.ubic; ubicTexto = x.ubicTexto || ""; }
+  if (x.d && typeof x.d === "object") ["nombre", "tel", "ref", "notas", "cambio"].forEach(k => { if (typeof x.d[k] === "string" && x.d[k]) datosGuardados[k] = x.d[k]; });
+}
 mostrarSplash(1300, () => {
   if (!modo) mostrarLobby(); else irACategoriaDeLaPortada();
+  if (checkoutGuardado && carrito.length && modo && !vieneDeApp) {
+    vistaCarrito = "datos";
+    if (!window.matchMedia("(min-width: 900px)").matches) abrirCarritoMovil(); else actualizarCarrito();
+  }
   if (vieneDeApp && modo) {   // @@ABRIR-EN-NAVEGADOR: sigue donde iba: carrito abierto en sus datos y pide el GPS
     vistaCarrito = "datos";
     if (!window.matchMedia("(min-width: 900px)").matches) abrirCarritoMovil(); else actualizarCarrito();
