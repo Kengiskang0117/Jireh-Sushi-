@@ -422,6 +422,12 @@ a.pie-dato:hover{border-color:var(--acento)}
 .barra-descuento b{font-size:17px;font-weight:900;letter-spacing:.04em}
 .barra-descuento .pct{background:#fff;color:#E3121B;border-radius:999px;padding:3px 10px;font-weight:900}
 .barra-descuento a{color:#fff;background:#0B0B0C;border:1px solid #fff;border-radius:999px;padding:5px 12px;text-decoration:none;font-weight:800;white-space:nowrap}
+/* @@AVISO-CIERRE: aviso suave que sale una sola vez desde las 7:40 */
+.toque-cierre{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:9999;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);width:max-content;padding:10px 10px 10px 14px;border-radius:999px;background:rgba(24,24,27,.94);backdrop-filter:blur(8px);border:1px solid rgba(242,153,74,.35);color:#F4F1EC;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0;transition:opacity .5s,transform .5s;pointer-events:none}
+.toque-cierre.ver{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toque-cierre b{color:#F7C08A}
+.toque-cierre button{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:#2A2A2E;color:#A9A39A;font-size:15px;line-height:1;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.toque-cierre{transition:none}}
 .aviso-cierre{background:rgba(242,153,74,.12);border:1px solid rgba(242,153,74,.45);color:#F7C08A;border-radius:12px;padding:10px 12px;font-size:14px;margin:4px 0 8px}
 .link-wa{display:inline-block;margin-top:6px;color:#3DDC84;font-weight:700;text-decoration:underline}
 .zona-sel{width:100%;height:52px;margin-top:8px;border-radius:14px;border:1px solid var(--borde);background:#1b1b1b;color:var(--texto);font:inherit;font-size:16px;padding:0 14px}
@@ -608,8 +614,8 @@ const NEGOCIO = {
 
   /* @@DELIVERY-KM — cálculo del delivery por distancia */
   local: { lat: 18.5253433, lng: -69.8228972 },  // @@UBICACION-LOCAL  Jireh Sushi (Google Maps), cerca de la bomba Credigas, Carr. Mella
-  ultimoPedidoAntes: 5,    // @@ULTIMO-PEDIDO: minutos antes de cerrar en que se deja de recibir pedidos (cierra 8:00 → último pedido 7:55)
-  avisoCierre: 20,         // minutos antes del último pedido en que se le avisa al cliente "la tienda está por cerrar"
+  ultimoPedidoAntes: 0,    // @@ULTIMO-PEDIDO: minutos antes de cerrar en que se deja de recibir pedidos (0 = hasta las 8:00 en punto)
+  avisoCierre: 20,         // @@AVISO-CIERRE: minutos antes del cierre en que se le avisa al cliente (20 → desde las 7:40)
   deliveryPorKm: 30,       // RD$ por cada kilómetro (desde 1 km)
   deliveryMinimo: 50,      // @@DELIVERY-CERCA: menos de 1 km (se muestra en metros) = RD$ 50
   deliveryDesde1km: 100,   // de 1 km en adelante: mínimo RD$ 100 (y RD$ 30 por km si sale más)
@@ -1530,7 +1536,7 @@ function htmlDatos(){
         <div class="linea"><span>Delivery${gpsListo() && !ubic.lejos ? ` (${distTexto(ubic.km)})` : ""}</span><span>${gpsListo() && !ubic.lejos ? dinero(ubic.costo) : "Falta tu ubicación"}</span></div>` : ""}
         <div class="total-linea" style="border:none;padding:0;margin:0"><span>Total</span><span class="precio">${dinero(totalConDelivery())}</span></div>
       </div>
-      ${porCerrar() ? `<div class="aviso-cierre">⏰ <b>La tienda está por cerrar.</b> Envía tu pedido antes de las ${horaBonita(horaUltimoPedido())}.</div>` : ""}
+      ${porCerrar() ? `<div class="aviso-cierre">🕗 Aún estás a tiempo: recibimos pedidos hasta las <b>${horaBonita(horaUltimoPedido())}</b>.</div>` : ""}
       ${faltaHTML()}
       <div class="error" id="f-error" role="alert"></div>
       ${modo === "local" && NEGOCIO.panelDemo ? `<button class="btn-acento" data-acc="cocina" style="height:54px;width:100%">Enviar pedido a la cocina</button>` : ""}
@@ -1961,6 +1967,15 @@ function aceptaPedidos(){
 }
 function minutosParaUltimo(){ const ahora = new Date(), m = ahora.getHours() * 60 + ahora.getMinutes(), c = minutosDe(cierreDe(ahora.getDay())); return ((c - m + 1440) % 1440) - (NEGOCIO.ultimoPedidoAntes || 0); }
 function porCerrar(){ return aceptaPedidos() && !cerradoHoy() && minutosParaUltimo() <= (NEGOCIO.avisoCierre || 20); }   // @@AVISO-CIERRE
+function avisoSuaveCierre(){   // @@AVISO-CIERRE: una sola vez por visita, se va solo a los 9 segundos
+  try { if (!porCerrar() || sessionStorage.getItem("jireh-aviso-cierre") === new Date().toDateString()) return; sessionStorage.setItem("jireh-aviso-cierre", new Date().toDateString()); } catch(e) { return; }
+  const t = document.createElement("div"); t.className = "toque-cierre"; t.setAttribute("role", "status");
+  t.innerHTML = `<span>🕗 Recibimos pedidos hasta las <b>${horaBonita(horaUltimoPedido())}</b>. ¡Aún estás a tiempo!</span><button type="button" aria-label="Cerrar aviso">×</button>`;
+  document.body.appendChild(t); requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("ver")));
+  const quitar = () => { t.classList.remove("ver"); setTimeout(() => t.remove(), 600); };
+  t.querySelector("button").onclick = quitar; setTimeout(quitar, 9000);
+}
+setTimeout(avisoSuaveCierre, 2500); setInterval(avisoSuaveCierre, 30000);
 function textoNoPedidos(){
   if (cerradoHoy()) return textoCierre();
   if (estaAbierto()) return `Ya no estamos recibiendo pedidos por hoy (el último es ${aLas(horaBonita(horaUltimoPedido()))}). ¡Te esperamos ${proximoDia()}!`;
@@ -1982,14 +1997,13 @@ function horaBonita(hhmm){ const [h, m] = hhmm.split(":").map(Number); const ap 
 /* @@ESTADO — Abierto / Casi abrimos / Cerramos pronto / Cerrado */
 function pintarEstado(){
   const AVISO_ANTES = 60;   // minutos antes de abrir para decir "Casi abrimos"
-  const AVISO_CIERRE = 30;  // minutos antes de cerrar para decir "Cerramos pronto"
   const ahora = new Date(), m = ahora.getHours() * 60 + ahora.getMinutes();
   const a = minutosDe(abreDe(ahora.getDay())), c = minutosDe(cierreDe(ahora.getDay()));
   const faltaAbrir = (a - m + 1440) % 1440, faltaCerrar = (c - m + 1440) % 1440;
   const abierto = estaAbierto();
   let texto, color;
   if (abierto && !aceptaPedidos()) { texto = `Ya no recibimos pedidos por hoy · cerramos ${aLas(horaBonita(cierreDe(ahora.getDay())))}`; color = "#F2994A"; }
-  else if (abierto && faltaCerrar <= AVISO_CIERRE + 30) { texto = `Último pedido ${aLas(horaBonita(horaUltimoPedido()))}`; color = "#F2994A"; }
+  else if (abierto && faltaCerrar <= (NEGOCIO.avisoCierre || 20) + (NEGOCIO.ultimoPedidoAntes || 0)) { texto = `Abierto · Pedidos hasta las ${horaBonita(horaUltimoPedido())}`; color = "#F2994A"; }   // @@AVISO-CIERRE: desde las 7:40
   else if (abierto) { texto = "Abierto ahora"; color = "#3DDC84"; }
   else if (cerradoHoy()) { const d = proximoDia(); texto = `Cerrado por hoy · Abrimos ${d} ${aLas(horaBonita(abreProximo()))}`; color = "#8C867E"; }
   else if (faltaAbrir <= AVISO_ANTES && proximoDia() === "hoy") { texto = `¡Casi abrimos! · en ${faltaAbrir} min`; color = "#F2C230"; }

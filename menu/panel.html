@@ -63,7 +63,9 @@ button{font:inherit;cursor:pointer}
 .pedido .tiempo{display:block;margin-top:2px;font-size:13px;font-weight:800;color:var(--amarillo);font-variant-numeric:tabular-nums}
 .est{flex:none;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;background:#222;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}
 .est.nuevo{background:var(--rojo);color:#fff}.est.preparando{background:#3A2A0A;color:var(--amarillo)}
-.est.listo,.est.en_camino{background:#0F2A3A;color:#8FD3FF}.est.entregado{background:#132219;color:var(--verde-claro)}.est.rechazado{background:#222;color:#888}
+.est.listo,.est.en_camino{background:#0F2A3A;color:#8FD3FF}.est.entregado{background:#132219;color:var(--verde-claro)}.cancelar-aceptado{margin-top:16px;padding-top:12px;border-top:1px dashed #2E2E33}
+.btn-mini-cancelar{background:none;border:0;color:#8C867E;font-size:13px;text-decoration:underline;padding:6px 0;cursor:pointer}
+.est.rechazado{background:#222;color:#888}
 .vacio{text-align:center;color:var(--suave);padding:40px 10px;line-height:1.6}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:18px;padding:16px;margin-bottom:14px}
 .fila{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:16px}
@@ -264,6 +266,9 @@ let horarioHoy = null, editandoHorario = false;   // @@HORARIO-HOY
 /* @@ADMIN: "⚙️ Administrar" — el dueño cambia precios, nombres, descripciones, oculta productos y crea promociones */
 const SUPER = ["kengis17@jirehsushi.com", "kengis@jirehsushi.com"];   // cuentas que además ven "🛠️ Mantenimiento" (Kengis / Kenmake)
 const esSuper = () => SUPER.includes((usuarioActual || "").toLowerCase());
+/* @@CANCELAR-ACEPTADO (09/12): cancelar un pedido ya aceptado (en cocina, listo o en camino).
+   Solo el dueño y Kengis: no lo ve la cocina (correos que empiezan con "cocina") ni el delivery. */
+const puedeCancelarAceptado = () => { const u = (usuarioActual || "").toLowerCase(); return !!u && !u.startsWith("cocina") && !u.startsWith("delivery"); };
 /* @@PRUEBAS: "Prueba" en el nombre = prueba del negocio (la ve todo el equipo con 🧪, no cuenta en las ventas).
    "Kenmake" en el nombre = prueba de Kengis (solo la ve su cuenta). */
 const marcarPrueba = p => { if (p.ubic && p.ubic.pendiente) { p.ubicPendiente = true; p.zona = p.ubic.zona || ""; p.ubic = null; }   // @@UBICACION-WHATSAPP: no pudo ponerla en la página, la manda por WhatsApp
@@ -685,6 +690,12 @@ function pintarPedido(p){
       : `<div class="botones"><button class="btn verde" data-acc="entregado">📦 Entregado</button></div>`}`;
   if (p.estado === "en_camino") acciones = entrega ? `<p class="ayuda" style="margin:0 0 8px">🛵 ${esc(p.repartidor || "El delivery")} va en camino.</p>${cajaCodigo(p)}`
     : `<div class="botones"><button class="btn verde" data-acc="entregado">📦 Entregado</button></div>`;
+  if (["preparando", "listo", "en_camino"].includes(p.estado) && puedeCancelarAceptado()) acciones += `
+    <div class="cancelar-aceptado">${rechazando === p.id ? "" : `<button class="btn-mini-cancelar" data-acc="rechazar">❌ Cancelar pedido</button>`}
+      <div id="caja-rechazo" ${rechazando === p.id ? "" : "hidden"}><p class="ayuda" style="margin:0 0 6px"><b>¿Cancelar este pedido?</b> Ya estaba aceptado. El cliente lo verá en "Mi pedido".</p>
+        <textarea id="motivo" placeholder="Motivo para el cliente (ej.: el cliente pidió cancelar)"></textarea>
+        ${p.pago === "Transferencia" && (p.pagado || comprobanteDe(p)) ? `<p class="ayuda" style="color:var(--amarillo);margin:8px 0 0">💸 Este cliente ya pagó por transferencia: después de cancelar, hay que devolverle el dinero.</p>` : ""}
+        <div class="botones" style="margin-top:8px"><button class="btn rojo" data-acc="confirmar-rechazo">Sí, cancelar y avisar al cliente</button><button class="btn borde" data-acc="no-cancelar">No, dejarlo</button></div></div></div>`;
   if (p.estado === "entregado" || p.estado === "rechazado") acciones = (p.estado === "entregado" && entrega ? seguimientoDelivery(p) : "") + `<div class="botones"><button class="btn borde" data-acc="reabrir">Reabrir pedido</button></div>`;
 
   $("#app").innerHTML = `
@@ -1311,7 +1322,8 @@ document.addEventListener("click", e => {
         { estado: "preparando", minutos: minutosSel, listoEn: enMinutos(minutosSel) }, "Aceptado ✅ El cliente ya lo ve en su pantalla");
       if (AVISOS_WA) abrirWA(telWA(p.tel), llenar(MSG.aceptado, p, { min: minutosSel }));
       break;
-    case "rechazar": rechazando = p.id; $("#caja-rechazo").hidden = false; $("#motivo").focus(); break;
+    case "rechazar": rechazando = p.id; $("#caja-rechazo").hidden = false; if (b.classList.contains("btn-mini-cancelar")) b.hidden = true; $("#motivo").focus(); break;
+    case "no-cancelar": rechazando = null; pintarPedido(p); break;
     case "reembolsado": cambiar(p, { reembolsado: true }, null, "💸 Anotado: dinero devuelto"); break;
     case "no-reembolsado": cambiar(p, { reembolsado: false }, null, "Desmarcado"); break;
     case "confirmar-rechazo": {
