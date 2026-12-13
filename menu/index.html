@@ -1197,7 +1197,20 @@ function abrirWhatsApp(numero, texto){
   if (w.target) { const v = window.open(w.href, "_blank"); if (v) return; }
   window.location.href = w.href;
 }
+/* @@APP-INSTALADA (13/12): la página puesta en la pantalla de inicio como app no tiene barra de dirección
+   (no hay «aA» ni candado). Ahí los pasos son otros y conviene abrirla en el navegador. */
+const ES_APP_INSTALADA = (() => { try { return !!(navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches); } catch(e) { return false; } })();
 function cajaBloqueada(){   // @@UBIC-BLOQUEADA
+  if (ES_APP_INSTALADA) return `<div class="ubic-falla" role="alert"><b>🔒 La ubicación está bloqueada en la app de Jireh</b>
+    <p>Lo más rápido: abre la página en ${NAVEGADOR}. Tu pedido pasa tal cual.</p>
+    ${IOS_VIEJO ? "" : `<button class="btn-acento ubic-btn abrir-nav" data-acc="abrir-navegador">🌐 Abrir en ${NAVEGADOR}</button>`}
+    <p style="margin-top:4px">O desbloquéala en la app:</p>
+    ${ES_IPHONE
+      ? `<ol><li>Ajustes del iPhone → <b>Privacidad y seguridad</b> → <b>Localización</b> (encendida).</li><li>Busca <b>Sitios web de Safari</b> (o «Jireh») → <b>«Mientras se usa»</b>.</li><li>Vuelve aquí y toca <b>«Intentar de nuevo»</b>.</li></ol>
+         <small>¿Sigue bloqueada? Borra el ícono de Jireh de la pantalla de inicio y vuelve a añadirlo desde Safari: al abrirlo, te preguntará otra vez.</small>`
+      : `<ol><li>Mantén el dedo sobre el <b>ícono de Jireh</b> en tu pantalla → <b>ⓘ Información de la app</b>.</li><li>Toca <b>Permisos</b> → <b>Ubicación</b> → <b>«Permitir»</b>.</li><li>Vuelve aquí y toca <b>«Intentar de nuevo»</b>.</li></ol>
+         <small>¿No te sale? Chrome → ⋮ → Configuración → Configuración de sitios → Ubicación → jireh-sushi.pages.dev → Permitir.</small>`}
+    ${intentosBloq > 1 ? `<p class="otra-vez">Todavía está bloqueada. Ábrela en ${NAVEGADOR} con el botón de arriba.</p>` : ""}</div>`;
   const pasos = ES_IPHONE
     ? `<ol><li>Toca <b>«aA»</b>, al lado de la dirección de la página.</li><li>Toca <b>«Configuración del sitio web»</b> → <b>Ubicación</b> → <b>«Permitir»</b>.</li><li>Vuelve aquí y toca <b>«Intentar de nuevo»</b>.</li></ol>
        <small>¿No te sale? Ajustes del iPhone → Privacidad y seguridad → Localización (encendida) → Sitios web de Safari → «Mientras se usa».</small>`

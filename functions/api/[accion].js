@@ -90,7 +90,7 @@ async function aviso({ id, tipo, token }, env) {
 async function correoDelEquipo(token) {
   if (!token) return null;
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE.apiKey}`,
-    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: token }) });
+    { method: "POST", headers: { "content-type": "application/json", "referer": "https://jireh-sushi.pages.dev/" }, body: JSON.stringify({ idToken: token }) });   // @@CLAVE-RESTRINGIDA (13/12): así sigue funcionando aunque la clave de Google solo acepte la página
   if (!r.ok) return null;
   const u = ((await r.json()).users || [])[0];
   const correo = u && u.email ? u.email.toLowerCase() : "";
