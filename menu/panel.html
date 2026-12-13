@@ -206,7 +206,7 @@ textarea{width:100%;min-height:70px;border-radius:14px;border:1px solid var(--bo
 <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { entrar, salir, alCambiarSesion, escucharPedidosDeHoy, actualizarPedido, enMinutos, escucharDisponibilidad, guardarAgotados, marcarAgotado, guardarBreak, guardarCierre, guardarMantenimiento, guardarHorarioHoy, guardarAdmin, ocultarProducto, escucharChat, enviarMensaje, diaDeHoy, buscarPedidos, tokenSesion, borrarPedido } from "./fb.js";
+import { cambiarClave, entrar, salir, alCambiarSesion, escucharPedidosDeHoy, actualizarPedido, enMinutos, escucharDisponibilidad, guardarAgotados, marcarAgotado, guardarBreak, guardarCierre, guardarMantenimiento, guardarHorarioHoy, guardarAdmin, ocultarProducto, escucharChat, enviarMensaje, diaDeHoy, buscarPedidos, tokenSesion, borrarPedido } from "./fb.js";
 
 const NEGOCIO = { nombre: "Jireh Sushi" };
 /* @@DELIVERYS — correos de los repartidores (en minúscula). Al entrar con uno de estos,
@@ -260,15 +260,25 @@ const llenar = (t, p, extra = {}) => t.replace(/\{nombre\}/g, (p.nombre || "").s
 
 /* ---------- Estado de la pantalla ---------- */
 let rol = "cocina", usuarioActual = "", pausa = null, eligiendoBreak = false;
+let cambiandoClave = false;   // @@CAMBIAR-CLAVE
 let cierre = null, confirmandoCierre = false, eliminandoTodos = false, rechazando = null;
 let mant = null, confirmandoMant = false, borrando = null;   // @@MANTENIMIENTO
 let horarioHoy = null, editandoHorario = false;   // @@HORARIO-HOY
 /* @@ADMIN: "⚙️ Administrar" — el dueño cambia precios, nombres, descripciones, oculta productos y crea promociones */
 const SUPER = ["kengis17@jirehsushi.com", "kengis@jirehsushi.com"];   // cuentas que además ven "🛠️ Mantenimiento" (Kengis / Kenmake)
 const esSuper = () => SUPER.includes((usuarioActual || "").toLowerCase());
+/* @@PERMISOS (12/12): quién puede hacer qué.
+   - Dueño (DUENOS): todo.
+   - Cocina (cualquier otro correo del equipo): aceptar, listo, Agotados, Break, Cerrar por hoy, Horario de hoy y Registro. Sin Administrar.
+   - Kengis (SUPER): SOLO cambios de la página (Administrar y Mantenimiento). No ve pedidos, ventas ni Registro.
+   - Delivery: igual que antes. */
+const DUENOS = ["rolando@jirehsushi.com"];
+const esDueno = () => DUENOS.includes((usuarioActual || "").toLowerCase());
+const puedeAdministrar = () => esDueno() || esSuper();
+const puedeMantenimiento = () => esDueno() || esSuper();
 /* @@CANCELAR-ACEPTADO (09/12): cancelar un pedido ya aceptado (en cocina, listo o en camino).
-   Solo el dueño y Kengis: no lo ve la cocina (correos que empiezan con "cocina") ni el delivery. */
-const puedeCancelarAceptado = () => { const u = (usuarioActual || "").toLowerCase(); return !!u && !u.startsWith("cocina") && !u.startsWith("delivery"); };
+   Solo el dueño (rolando@). No lo ve la cocina, ni el delivery, ni la cuenta de Kengis (que ya no ve pedidos). */
+const puedeCancelarAceptado = () => esDueno();   // @@PERMISOS (12/12): solo Rolando (Kengis ya no ve pedidos)
 /* @@PRUEBAS: "Prueba" en el nombre = prueba del negocio (la ve todo el equipo con 🧪, no cuenta en las ventas).
    "Kenmake" en el nombre = prueba de Kengis (solo la ve su cuenta). */
 const marcarPrueba = p => { if (p.ubic && p.ubic.pendiente) { p.ubicPendiente = true; p.zona = p.ubic.zona || ""; p.ubic = null; }   // @@UBICACION-WHATSAPP: no pudo ponerla en la página, la manda por WhatsApp
@@ -423,8 +433,8 @@ alCambiarSesion(usuario => {
   if (!usuario) { pushListo = false; pedidos = []; Object.values(chatsOff).forEach(f => f()); chatsOff = {}; chats = {}; pintarLogin(); return; }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { registro = r; apuntarPush(); }).catch(() => {});
   usuarioActual = (usuario.email || "").toLowerCase();
-  rol = esDelivery(usuarioActual) ? "delivery" : "cocina";
-  vista = "pedidos"; abierto = null;
+  rol = esDelivery(usuarioActual) ? "delivery" : esSuper() ? "kengis" : "cocina";   // @@PERMISOS
+  vista = "pedidos"; abierto = null; cambiandoClave = false;
   let listosAntes = null;
   pantallaEncendida();
   primeraCarga = true;
@@ -451,7 +461,7 @@ alCambiarSesion(usuario => {
       });
     }
     if (!esSuper()) { lista = lista.filter(p => !p.privado); nuevos = (nuevos || []).filter(n => !/kenmake/i.test(n.nombre || "")); }
-    else nuevos = (nuevos || []).filter(n => /kenmake/i.test(n.nombre || ""));   // a Kengis solo le avisan sus pruebas
+    else { lista = lista.filter(p => p.prueba); nuevos = (nuevos || []).filter(n => /prueba|kenmake/i.test(n.nombre || "")); }   // @@PERMISOS (13/12): Kengis solo ve y oye los pedidos de prueba ("Prueba" o "Kenmake"), nunca los reales
     pedidos = lista.sort((a, b) => ms(b.creado) - ms(a.creado));
     if (rol === "delivery") {   // al delivery le suena cuando un pedido queda listo para salir
       const listos = new Set(pedidos.filter(p => p.modo === "delivery" && p.estado === "listo").map(p => p.id));
@@ -570,18 +580,19 @@ const GRUPOS = {
 function herramientasHTML(cocina){
   return `
     <div class="herramientas">
-      ${cocina ? `<button class="chico" data-acc="ver-agotados">🚫 Agotados${agotados.size ? " (" + agotados.size + ")" : ""}</button>` : ""}
-      ${cocina ? `<button class="chico" data-acc="ver-registro">📒 Registro</button>` : ""}
-      <button class="chico${enBreak() ? " on" : ""}" data-acc="break">🍽️ ${enBreak() ? "En break" : "Break"}</button>
-      ${cocina ? `<button class="chico${cerradoHoy() ? " cerrado" : ""}" data-acc="cerrar-hoy">🔒 ${cerradoHoy() ? "Cerrado por hoy" : "Cerrar por hoy"}</button>` : `<button class="chico" data-acc="ver-registro">📒 Registro</button>`}
-      ${cocina ? `<button class="chico${horarioDeHoy() ? " on" : ""}" data-acc="horario-hoy">🕐 ${horarioDeHoy() ? "Hoy: " + hora12(horarioDeHoy().abre) : "Horario de hoy"}</button>` : ""}
-      ${cocina ? `<button class="chico" data-acc="ver-admin">⚙️ Administrar</button>` : ""}
-      ${cocina && esSuper() ? `<button class="chico mant${enMantenimiento() ? " cerrado" : ""}" data-acc="mantenimiento">🛠️ ${enMantenimiento() ? "Página en mantenimiento" : "Mantenimiento"}</button>` : ""}</div>
+      ${rol === "kengis" ? `<p class="ayuda" style="width:100%;margin:0 0 4px">🧪 <b>Cuenta de cambios:</b> aquí solo ves los pedidos de prueba ("Prueba" o "Kenmake" en el nombre). Los pedidos reales del negocio no salen.</p>` : ""}
+      ${cocina && rol !== "kengis" ? `<button class="chico" data-acc="ver-agotados">🚫 Agotados${agotados.size ? " (" + agotados.size + ")" : ""}</button>` : ""}
+      ${cocina && rol !== "kengis" ? `<button class="chico" data-acc="ver-registro">📒 Registro</button>` : ""}
+      ${rol === "kengis" ? "" : `<button class="chico${enBreak() ? " on" : ""}" data-acc="break">🍽️ ${enBreak() ? "En break" : "Break"}</button>`}
+      ${cocina && rol !== "kengis" ? `<button class="chico${cerradoHoy() ? " cerrado" : ""}" data-acc="cerrar-hoy">🔒 ${cerradoHoy() ? "Cerrado por hoy" : "Cerrar por hoy"}</button>` : !cocina ? `<button class="chico" data-acc="ver-registro">📒 Registro</button>` : ""}
+      ${cocina && rol !== "kengis" ? `<button class="chico${horarioDeHoy() ? " on" : ""}" data-acc="horario-hoy">🕐 ${horarioDeHoy() ? "Hoy: " + hora12(horarioDeHoy().abre) : "Horario de hoy"}</button>` : ""}
+      ${cocina && puedeAdministrar() ? `<button class="chico" data-acc="ver-admin">⚙️ Administrar</button>` : ""}
+      ${cocina && puedeMantenimiento() ? `<button class="chico mant${enMantenimiento() ? " cerrado" : ""}" data-acc="mantenimiento">🛠️ ${enMantenimiento() ? "Página en mantenimiento" : "Mantenimiento"}</button>` : ""}</div>
     ${cerradoHoy() ? `<div class="banda-break banda-cierre"><div><b>🔒 Cerrado por hoy</b><small>El menú se ve, pero los clientes no pueden enviar pedidos hasta mañana. Los pedidos que ya entraron siguen aquí.</small></div><button data-acc="reabrir">Volver a abrir</button></div>`
       : confirmandoCierre ? `<div class="banda-break banda-cierre"><div><b>¿Cerrar el negocio por hoy?</b><small>Los clientes verán "Hoy cerramos temprano" y no podrán hacer pedidos hasta mañana. Puedes volver a abrir cuando quieras.</small></div><div class="extra" style="margin:0"><button data-acc="confirmar-cierre">Sí, cerrar por hoy</button><button data-acc="cerrar-hoy">Cancelar</button></div></div>` : ""}
     ${enBreak() ? `<div class="banda-break"><div><b>En break hasta las ${horaCorta(pausa.hasta)}</b><small>Los clientes ven el aviso en el menú. Los pedidos siguen entrando.</small></div><button data-acc="fin-break">Terminar break</button></div>`
       : eligiendoBreak ? `<div class="banda-break"><div><b>¿Cuánto dura el break?</b><small>Los clientes verán: "Estamos en break, volvemos a las …"</small></div><div class="extra" style="margin:0">${MINUTOS_BREAK.map(m => `<button data-acc="ini-break" data-dur="${m}">${m} min</button>`).join("")}<button data-acc="break">Cancelar</button></div></div>` : ""}
-    ${enMantenimiento() ? `<div class="banda-break banda-cierre"><div><b>🛠️ Página en mantenimiento</b><small>Los clientes ven "Estamos mejorando nuestra página" y no pueden pedir. Se quita sola a las ${new Date(mant.hasta).toLocaleTimeString("es-DO", { hour: "numeric", minute: "2-digit" })}</small></div>${cocina && esSuper() ? `<button data-acc="quitar-mant">Quitar</button>` : ""}</div>`
+    ${enMantenimiento() ? `<div class="banda-break banda-cierre"><div><b>🛠️ Página en mantenimiento</b><small>Los clientes ven "Estamos mejorando nuestra página" y no pueden pedir. Se quita sola a las ${new Date(mant.hasta).toLocaleTimeString("es-DO", { hour: "numeric", minute: "2-digit" })}</small></div>${cocina && puedeMantenimiento() ? `<button data-acc="quitar-mant">Quitar</button>` : ""}</div>`
       : confirmandoMant ? `<div class="banda-break banda-cierre"><div><b>¿Poner la página en mantenimiento?</b><small>Úsalo solo cuando se esté arreglando la página, fuera del horario. Los clientes no podrán entrar al menú (máximo 6 horas). Tú la puedes ver con ?ver=kenmake.</small></div><div class="extra" style="margin:0"><button data-acc="confirmar-mant">Sí, poner</button><button data-acc="mantenimiento">Cancelar</button></div></div>` : ""}
     ${cocina && editandoHorario ? (() => { const h = horarioDeHoy() || HORARIO_NORMAL; return `<div class="banda-break"><div style="flex:1"><b>🕐 Horario solo para hoy</b>
       <small>Los clientes ven esta hora hoy. Mañana vuelve solo al horario normal (${hora12(HORARIO_NORMAL.abre)} – ${hora12(HORARIO_NORMAL.cierra)}).</small>
@@ -594,10 +605,11 @@ const debeDevolver = p => p.estado === "rechazado" && p.pago === "Transferencia"
 const conArchivar = (p, html) => (["entregado", "rechazado"].includes(p.estado) || p.prueba) && !p.archivado && !debeDevolver(p)   // las pruebas se pueden quitar en cualquier momento
   ? `<div class="con-archivar">${html}<div class="pie-acciones"><button class="archivar-rapido" data-arch="${esc(p.id)}" aria-label="Archivar pedido #${esc(p.codigo)}">🗂️ Archivar</button><button class="archivar-rapido borrar" data-borrar="${esc(p.id)}" aria-label="Eliminar pedido #${esc(p.codigo)}">${borrando === p.id ? "¿Seguro? Toca otra vez" : "🗑️ Eliminar"}</button></div></div>` : html;
 function pintar(){
+  if (cambiandoClave) { if (!document.getElementById("clave-actual")) pintarClave(); return; }   // no borra lo que está escribiendo si llega un pedido
   if (rol === "delivery") return pintarDelivery();
   if (vista === "agotados") return pintarAgotados();
   if (vista === "registro") return pintarRegistro();
-  if (vista === "admin") return pintarAdmin();
+  if (vista === "admin") return puedeAdministrar() ? pintarAdmin() : (vista = "pedidos", pintar());
   if (abierto) { const p = pedidos.find(x => x.id === abierto); if (p) return pintarPedido(p); abierto = null; }
   const entregados = pedidos.filter(p => p.estado === "entregado" && !p.prueba);
   const vendido = entregados.reduce((a, p) => a + (p.total || 0), 0);
@@ -606,7 +618,7 @@ function pintar(){
   $("#app").innerHTML = `
     <div class="cab"><img src="fotos/logo.png" alt=""><div><h1>Pedidos de hoy</h1>
       <small><span class="punto ${conectado ? "on" : ""}"></span>${conectado ? "En vivo" : "Conectando…"}</small></div>
-      <button class="chico" data-acc="salir">Salir</button></div>
+      <button class="chico" data-acc="clave" title="Cambiar mi contraseña">🔑</button><button class="chico" data-acc="salir">Salir</button></div>
     ${herramientasHTML(true)}
     ${sonidoListo && (avisosOK() || !("Notification" in window)) ? "" : `<button class="sonido" data-acc="sonido">🔔 Toca aquí para activar el sonido y los avisos de pedidos nuevos</button>`}
     <div class="resumen">
@@ -635,6 +647,19 @@ function pintar(){
     ${lista.length ? "" : `<div class="vacio">${filtro === "activos" ? "No hay pedidos en curso.<br>Cuando un cliente pida desde el menú, aparecerá aquí con sonido 🔔" : "Nada por aquí."}</div>`}
   `;
   relojes();
+}
+
+/* ---------- @@CAMBIAR-CLAVE: cada uno pone su propia contraseña ---------- */
+function pintarClave(){
+  $("#app").innerHTML = `
+    <button class="volver" data-acc="cerrar-clave">← Volver</button>
+    <h2 style="margin:6px 0 4px">🔑 Cambiar mi contraseña</h2>
+    <p class="ayuda">Cuenta: <b>${esc(usuarioActual)}</b>. La contraseña nueva es solo tuya: nadie más la sabe, ni Kenmake.</p>
+    <label class="ayuda">Contraseña actual<input id="clave-actual" type="password" autocomplete="current-password"></label>
+    <label class="ayuda">Contraseña nueva (mínimo 6 letras o números)<input id="clave-nueva" type="password" autocomplete="new-password"></label>
+    <label class="ayuda">Repite la contraseña nueva<input id="clave-repite" type="password" autocomplete="new-password"></label>
+    <div class="botones" style="margin-top:10px"><button class="btn" data-acc="guardar-clave">Guardar contraseña nueva</button></div>
+    <p class="ayuda" id="clave-msj" role="alert"></p>`;
 }
 
 /* ---------- Detalle de un pedido ---------- */
@@ -741,8 +766,8 @@ function pintarPedido(p){
     ${chatHTML(p)}
     <div class="dos" style="margin-top:18px">
       ${["entregado", "rechazado"].includes(p.estado) && !p.archivado ? `<button class="btn borde" data-acc="archivar">🗂️ Archivar (quitar de la vista)</button>` : p.archivado ? `<button class="btn borde" data-acc="desarchivar">↩️ Sacar de archivados</button>` : ""}
-      ${esSuper() && p.prueba ? `<button class="btn borde" data-acc="borrar-bd" style="color:#FF9A9A;border-color:#8A2A2A">${borrando === "bd-" + p.id ? "¿Seguro? Toca otra vez" : "🗑️ Borrar de la base de datos"}</button>` : ""}
-      ${esSuper() ? `<button class="btn borde" data-acc="prueba">${p.prueba ? "↩️ No es prueba" : "🧪 Es un pedido de prueba"}</button>` : ""}</div>
+      ${puedeAdministrar() && p.prueba ? `<button class="btn borde" data-acc="borrar-bd" style="color:#FF9A9A;border-color:#8A2A2A">${borrando === "bd-" + p.id ? "¿Seguro? Toca otra vez" : "🗑️ Borrar de la base de datos"}</button>` : ""}
+      ${puedeAdministrar() ? `<button class="btn borde" data-acc="prueba">${p.prueba ? "↩️ No es prueba" : "🧪 Es un pedido de prueba"}</button>` : ""}</div>
     ${p.archivado ? `<button class="btn borde" data-acc="eliminar" style="margin-top:10px;color:#FF9A9A;border-color:#8A2A2A">🗑️ Quitar de la lista para siempre</button>
       <p class="ayuda" style="margin-top:6px">Desaparece del panel, pero ${p.prueba ? "(como es de prueba) no cuenta en las ventas" : "sigue contando en el total de pedidos y en lo vendido"}.</p>` : ""}
   `;
@@ -785,7 +810,7 @@ function pintarDelivery(){
   $("#app").innerHTML = `
     <div class="cab"><img src="fotos/logo.png" alt=""><div><h1>Entregas de hoy</h1>
       <small><span class="punto ${conectado ? "on" : ""}"></span>${conectado ? "En vivo" : "Conectando…"} · ${esc(nombreUsuario())}</small></div>
-      <button class="chico" data-acc="salir">Salir</button></div>
+      <button class="chico" data-acc="clave" title="Cambiar mi contraseña">🔑</button><button class="chico" data-acc="salir">Salir</button></div>
     ${herramientasHTML(false)}
     ${sonidoListo && (avisosOK() || !("Notification" in window)) ? "" : `<button class="sonido" data-acc="sonido">🔔 Toca aquí para activar el sonido y los avisos cuando un pedido esté listo</button>`}
     <div class="resumen">
@@ -1177,13 +1202,13 @@ document.addEventListener("click", e => {
     guardarHorarioHoy(null).then(() => avisar("🕐 Horario normal")).catch(() => avisar("No se pudo guardar. Revisa el internet."));
     return;
   }
-  if (b.dataset.acc === "mantenimiento") { if (!esSuper()) return; confirmandoMant = !confirmandoMant && !enMantenimiento(); return pintar(); }   // @@MANTENIMIENTO
-  if (b.dataset.acc === "confirmar-mant") { if (!esSuper()) return;
+  if (b.dataset.acc === "mantenimiento") { if (!puedeMantenimiento()) return; confirmandoMant = !confirmandoMant && !enMantenimiento(); return pintar(); }   // @@MANTENIMIENTO
+  if (b.dataset.acc === "confirmar-mant") { if (!puedeMantenimiento()) return;
     const hasta = Date.now() + 6 * 3600000; confirmandoMant = false; mant = { hasta }; pintar();
     guardarMantenimiento(hasta).then(() => avisar("🛠️ Página en mantenimiento")).catch(() => avisar("No se pudo guardar. Revisa el internet."));
     return;
   }
-  if (b.dataset.acc === "quitar-mant") { if (!esSuper()) return;
+  if (b.dataset.acc === "quitar-mant") { if (!puedeMantenimiento()) return;
     mant = null; pintar();
     guardarMantenimiento(null).then(() => avisar("✅ La página está abierta otra vez")).catch(() => avisar("No se pudo guardar. Revisa el internet."));
     return;
@@ -1293,6 +1318,19 @@ document.addEventListener("click", e => {
   switch (b.dataset.acc) {
     case "sonido": campana(); prepararAvisos(); break;
     case "salir": salir(); break;
+    case "clave": cambiandoClave = true; window.scrollTo(0, 0); pintar(); break;   // @@CAMBIAR-CLAVE
+    case "cerrar-clave": cambiandoClave = false; pintar(); break;
+    case "guardar-clave": {
+      const act = $("#clave-actual").value, nue = $("#clave-nueva").value, rep = $("#clave-repite").value, msj = $("#clave-msj");
+      if (!act || !nue) { msj.textContent = "Escribe la contraseña actual y la nueva."; break; }
+      if (nue.length < 6) { msj.textContent = "La nueva tiene que tener por lo menos 6 letras o números."; break; }
+      if (nue !== rep) { msj.textContent = "Las dos contraseñas nuevas no son iguales."; break; }
+      b.disabled = true; msj.textContent = "Guardando…";
+      cambiarClave(act, nue).then(() => { cambiandoClave = false; pintar(); avisar("✅ Contraseña cambiada. La próxima vez entra con la nueva."); })
+        .catch(err => { b.disabled = false; const c = String(err && err.code || "");
+          msj.textContent = /wrong-password|invalid-credential|invalid-login/.test(c) ? "La contraseña actual no es correcta." : /too-many/.test(c) ? "Demasiados intentos. Espera unos minutos." : /weak-password/.test(c) ? "La nueva es muy débil: usa 6 o más letras y números." : "No se pudo cambiar. Revisa el internet e inténtalo otra vez."; });
+      break;
+    }
     case "volver": abierto = null; pintar(); break;
     case "editar-delivery": editandoDelivery = p.id; pintar(); break;
     case "pedir-ubicacion": responder(p, "¡Hola! Para calcular el delivery, toca el botón 📍 \"Mi ubicación\" aquí en el chat. Así el delivery llega exacto."); avisar("Le pedimos la ubicación por el chat"); break;

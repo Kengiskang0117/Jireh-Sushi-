@@ -26,7 +26,7 @@ const {
   getFirestore, collection, doc, writeBatch, updateDoc, setDoc, addDoc, runTransaction, onSnapshot, query, where, orderBy, serverTimestamp, Timestamp, getDocs, arrayUnion, arrayRemove, FieldPath, deleteField
 } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 const {
-  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+  getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, reauthenticateWithCredential, EmailAuthProvider
 } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
 
 /* @@CONFIG — sale de la consola de Firebase (Configuración del proyecto → Tus apps).
@@ -111,6 +111,12 @@ export function escucharSeguimiento(id, alCambiar, alFallar){
 /* ---------- EQUIPO: sesión ---------- */
 export const entrar = (correo, clave) => signInWithEmailAndPassword(auth, correo, clave);
 export const salir = () => signOut(auth);
+/* @@CAMBIAR-CLAVE (12/12): cada persona cambia su propia contraseña desde el panel (pide la actual primero). */
+export async function cambiarClave(actual, nueva){
+  const u = auth.currentUser; if (!u) throw new Error("sin-sesion");
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, actual));
+  await updatePassword(u, nueva);
+}
 export const alCambiarSesion = cb => onAuthStateChanged(auth, cb);
 
 /* ---------- EQUIPO: pedidos de hoy en vivo ---------- */

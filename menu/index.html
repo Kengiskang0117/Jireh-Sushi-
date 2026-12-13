@@ -108,7 +108,7 @@ img{display:block;max-width:100%}
 
 /* ---------- Contenido ---------- */
 .contenedor{max-width:1240px;margin:0 auto;padding:0 20px}
-.retiro{margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--tarjeta);border:1px solid var(--borde);display:flex;align-items:center;gap:12px}
+.retiro{display:none!important;margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--tarjeta);border:1px solid var(--borde);display:flex;align-items:center;gap:12px}
 .retiro b{display:block;font-size:14px}
 .retiro small{color:var(--texto-suave);font-size:12px}
 
@@ -439,11 +439,35 @@ a.pie-dato:hover{border-color:var(--acento)}
 .pp-cab{display:flex;align-items:center;gap:10px;font-size:16px;color:#fff}.pp-cab b{font:inherit;font-weight:800;color:#fff}
 .pp-num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--acento);color:#fff;font-weight:900;font-size:14px;flex:none}
 .pp-num.listo{background:#1F8A4C}
+/* @@PASOS-CANDADO */
+.pp-cab{font-size:19px}.pp-num{width:38px;height:38px;font-size:18px}
+.pp-tit{display:flex;flex-direction:column;line-height:1.15}.pp-tit small{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#FF4D55}
+.pp-num.listo+.pp-tit small{color:#7BE3A4}
+.pp-cuerpo{display:flex;flex-direction:column;gap:10px}.pp-cuerpo[hidden]{display:none}
+.candado{display:none;font-size:14.5px;color:#A9A39A;padding:2px 0 0 48px}
+.pp-paso.bloqueado{opacity:.6;background:transparent;border-style:dashed}.pp-paso.bloqueado .candado{display:block}
+.pp-paso.bloqueado .pp-num{background:#3A3A40}.pp-paso.bloqueado .pp-tit small{color:#77716A}
+.sub-paso{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;border:1.5px solid #2E2E33;background:#141416}
+.sub-paso b{display:block;font-size:16.5px;color:#fff;margin-bottom:2px}.sub-paso small{display:block;font-size:14px;line-height:1.45;color:#C9C3B8}
+.sub-paso small b{display:inline;font-size:inherit}.sub-paso small b.monto{font-size:18px;color:#FF4D55}
+.sub-num{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;background:var(--acento);color:#fff}
+.sub-paso.activo{border-color:var(--acento);background:#1E1012}
+.sub-paso.hecho{border-color:#1F6B3E;background:#0F2A1A}.sub-paso.hecho .sub-num{background:#1F8A4C}
+.sub-paso.bloq{opacity:.55;border-style:dashed}.sub-paso.bloq .sub-num{background:#2A2A2E;font-size:13px}
 .pp-sub{display:inline-grid;place-items:center;width:22px;height:22px;vertical-align:middle;border-radius:50%;background:#333;color:#fff;font-weight:800;font-size:12px;margin-right:6px}
 .falta-lista{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px;border-radius:14px;background:#2A2410;border:1px solid #5A4A14;color:#F2C230;font-size:14px}
 .falta-lista.ok{background:#0F2A1A;border-color:#1F6B3E;color:#7BE3A4}
 .falta-item{border:1px solid #8A6D1A;background:transparent;color:#FFD866;border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 .ubic-estado.emergencia{color:#9A948C}
+.elige-modo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.elige-modo button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:14px;border:2px solid var(--borde);background:var(--tarjeta);color:#C9C3B8;cursor:pointer;font:inherit}
+.elige-modo button span{font-size:24px}.elige-modo button b{font-size:15.5px;color:#fff}.elige-modo button small{font-size:12px}
+.elige-modo button.activa{border-color:var(--acento);background:#2A0E10;color:#F4DCDC}
+/* @@UBIC-FALLA */
+.ubic-falla{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#2A0E10;border:2px solid #E3121B;color:#fff}
+.ubic-falla b{font-size:17px}.ubic-falla p{margin:0;font-size:15px;line-height:1.45;color:#F4DCDC}.ubic-falla small{font-size:13px;color:#D9BDBD}
+.ubic-falla .abrir-nav{margin-top:2px}
+.ubic-falla.suave{background:#1C1C20;border:1.5px solid #5A4A14}.ubic-falla.suave p{color:#E8E0C8}
 .bancos .paso-pago b{display:inline;font-family:inherit;font-size:inherit;color:#fff}.bancos .paso-pago b.monto{font-size:19px;color:#FF4D55}
 /* @@PAGO-BEBE */
 .paso-bebe{display:block;font-size:15px;line-height:1.5;color:#9A948C;padding:4px 0}
@@ -621,7 +645,8 @@ const NEGOCIO = {
   deliveryDesde1km: 100,   // de 1 km en adelante: mínimo RD$ 100 (y RD$ 30 por km si sale más)
   factorCalles: 1.3,       // distancia en línea recta × 1.3 ≈ distancia por las calles
   deliveryMaxKm: 20,
-  comprobanteWhatsApp: true,    // true = el cliente manda el comprobante al WhatsApp del dueño antes de poder enviar el pedido · false = sube la foto aquí   // @@COMPROBANTE-WHATSAPP: el comprobante de la transferencia se manda al WhatsApp del dueño (no se sube en la página)       // más lejos de esto: el delivery se coordina con el cliente por WhatsApp
+  comprobanteWhatsApp: false,
+  pasosConCandado: true,   // @@PASOS-CANDADO: true = el paso 2 no se abre sin el 1, ni el pago sin la ubicación · false = todo abierto    // true = el cliente manda el comprobante al WhatsApp del dueño antes de poder enviar el pedido · false = sube la foto aquí   // @@COMPROBANTE-WHATSAPP: el comprobante de la transferencia se manda al WhatsApp del dueño (no se sube en la página)       // más lejos de esto: el delivery se coordina con el cliente por WhatsApp
   /* @@ZONAS: si el GPS no funciona (ej. dentro de Instagram), el cliente elige su sector y ya sabe el precio del delivery.
      El dueño los cambia en el panel: ⚙️ Administrar → 🛵 Sectores. Estos son los de inicio. */
   zonas: []   // vacío = no se usan sectores (Jireh solo usa el GPS). Para otro negocio: [{ n: "Sector", p: 150 }, …]
@@ -1148,8 +1173,8 @@ let ubic = null;               // { lat, lng, km, costo, lejos }
    - En Safari/Chrome: cómo activar la ubicación en ESE teléfono (iPhone o Android).
    Último recurso (muy pocos): enviar el pedido y mandar la ubicación por WhatsApp. */
 const UA = navigator.userAgent || "";
-const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|TikTok|musical_ly|Snapchat|Line\//i.test(UA);
-const NOMBRE_APP = /Instagram/i.test(UA) ? "Instagram" : /TikTok|musical_ly/i.test(UA) ? "TikTok" : /FBAN|FBAV|FB_IAB|FBIOS/i.test(UA) ? "Facebook" : "la app";
+const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|TikTok|musical_ly|Snapchat|Line\/|WhatsApp|; wv\)/i.test(UA);   // @@UBIC-WHATSAPP (12/12): también el navegador de adentro de WhatsApp y los WebView de Android
+const NOMBRE_APP = /WhatsApp/i.test(UA) ? "WhatsApp" : /Instagram/i.test(UA) ? "Instagram" : /TikTok|musical_ly/i.test(UA) ? "TikTok" : /FBAN|FBAV|FB_IAB|FBIOS/i.test(UA) ? "Facebook" : "la app";
 const ES_IPHONE = /iPhone|iPad|iPod/i.test(UA);
 const IOS_VIEJO = ES_IPHONE && (+((UA.match(/OS (\d+)_/) || [])[1] || 99) < 17);   // antes de iOS 17 no se puede abrir Safari solo
 const NAVEGADOR = ES_IPHONE ? "Safari" : "Chrome";
@@ -1171,11 +1196,11 @@ function abrirWhatsApp(numero, texto){
 function ayudaUbicacion(err){
   if (EN_APP) return `${NOMBRE_APP} no dejó usar tu ubicación.`;
   if (ES_IPHONE) return err && err.code === 1
-    ? "No diste permiso. En el iPhone: Ajustes → Privacidad → Localización → Safari → «Mientras se usa». Luego toca el botón otra vez."
-    : "No pudimos tomar tu ubicación. Revisa que la Localización del iPhone esté encendida (Ajustes → Privacidad → Localización) y toca el botón otra vez.";
+    ? "El iPhone no dio permiso. Ve a Ajustes → Privacidad y seguridad → Localización (encendida) → Sitios web de Safari → «Mientras se usa». Luego vuelve y toca «Intentar de nuevo»."
+    : "Revisa que la Localización del iPhone esté encendida (Ajustes → Privacidad y seguridad → Localización) y toca «Intentar de nuevo».";
   return err && err.code === 1
-    ? "No diste permiso. Toca el candado 🔒 al lado de la dirección de la página → Permisos → Ubicación → Permitir. Luego toca el botón otra vez."
-    : "No pudimos tomar tu ubicación. Enciende la Ubicación del teléfono (baja la barra de arriba → Ubicación) y toca el botón otra vez.";
+    ? "El teléfono no dio permiso. Toca el candado 🔒 al lado de la dirección de la página → Permisos → Ubicación → Permitir. Luego toca «Intentar de nuevo»."
+    : "Enciende la Ubicación del teléfono (baja la barra de arriba → Ubicación) y toca «Intentar de nuevo».";
 }
 let ubicPendiente = false;     // true = no pudo poner la ubicación: la manda por WhatsApp después de pedir
 let zona = null;               // @@ZONAS: { n, p } sector elegido (solo si el negocio usa sectores)
@@ -1436,7 +1461,7 @@ function faltantes(){
   if ((d.tel || "").replace(/\D/g, "").length < 10) f.push(["f-tel", "Tu teléfono"]);
   if (modo === "delivery" && NEGOCIO.soloUbicacion && !(gpsListo() && !ubic.lejos)) f.push(["paso-ubic", "Tu ubicación"]);
   if (modo === "local" && !(d.mesa || "").trim()) f.push(["f-mesa", "El número de mesa"]);
-  if (pago === "Transferencia" && !NEGOCIO.comprobanteWhatsApp && !comprobanteFoto) f.push(["paso-pago", "La foto del comprobante"]);
+  if (pago === "Transferencia" && !NEGOCIO.comprobanteWhatsApp && !comprobanteFoto) f.push(["paso-pago", cuentaCopiada ? "Subir la captura de tu transferencia" : "Copiar la cuenta y transferir"]);
   if (pago === "Transferencia" && NEGOCIO.comprobanteWhatsApp && !comprobanteWA) f.push(["paso-pago", "Mandar el comprobante por WhatsApp"]);
   return f;
 }
@@ -1462,27 +1487,45 @@ function faltaHTML(){
   return f.length ? `<div class="falta-lista" id="falta-lista"><b>Para enviar te falta:</b>${f.map(([id, t]) => `<button type="button" class="falta-item" data-ir="${id}">${t}</button>`).join("")}</div>`
     : `<div class="falta-lista ok" id="falta-lista">✓ Todo listo. Toca <b>Enviar pedido</b>.</div>`;
 }
-function pasoCab(n, titulo, listo){ return `<div class="pp-cab"><span class="pp-num ${listo ? "listo" : ""}">${listo ? "✓" : n}</span><b>${titulo}</b></div>`; }
+function pasoCab(n, titulo, listo){ return `<div class="pp-cab"><span class="pp-num ${listo ? "listo" : ""}">${listo ? "✓" : n}</span><span class="pp-tit"><small>Paso ${n}</small><b>${titulo}</b></span></div>`; }
+/* @@PASOS-CANDADO (12/12): los pasos se abren en orden. El 2 (ubicación) se abre al terminar el 1 (datos);
+   el de pago se abre al tener la ubicación. Mientras tanto solo se ve "🔒 Primero completa el paso X". */
+const datosListosF = () => !NEGOCIO.pasosConCandado ? true :  (datosGuardados.nombre || "").trim().length >= 2 && (datosGuardados.tel || "").replace(/\D/g, "").length >= 10 && (modo !== "local" || !!(datosGuardados.mesa || "").trim());
+const ubicListaF = () => !NEGOCIO.pasosConCandado || !(modo === "delivery" && NEGOCIO.soloUbicacion) || (gpsListo() && !ubic.lejos);
+function candado(paso){ return `<div class="candado">🔒 Primero completa el <b>paso ${paso}</b>.</div>`; }
+function aplicarCandados(raiz){
+  const u = raiz.querySelector("#paso-ubic"), pg = raiz.querySelector("#paso-pago"), d = raiz.querySelector("#paso-datos");
+  const dl = datosListosF();
+  if (d) { const n = d.querySelector(".pp-num"); if (n) { n.classList.toggle("listo", dl); n.textContent = dl ? "✓" : "1"; } }
+  if (u) { u.classList.toggle("bloqueado", !dl); u.querySelector(".pp-cuerpo").hidden = !dl; }
+  if (pg) { const ok = dl && ubicListaF(); pg.classList.toggle("bloqueado", !ok); pg.querySelector(".pp-cuerpo").hidden = !ok;
+    const c = pg.querySelector(".candado b"); if (c) c.textContent = "paso " + (!dl ? 1 : 2);
+    const n = pg.querySelector(".pp-num"), si = ok && !!pg.dataset.listo; if (n) { n.classList.toggle("listo", si); n.textContent = si ? "✓" : pg.dataset.n; } }
+}
 function bloqueUbicacion(){
   const lista = gpsListo() && !ubic.lejos;
-  const ayudaApp = (txt) => `<small class="ubic-estado aviso">${txt}</small>
-      ${IOS_VIEJO ? "" : `<button class="btn-acento ubic-btn abrir-nav" data-acc="abrir-navegador">🌐 Abrir en ${NAVEGADOR}</button>`}
-      <small class="ubic-estado">${IOS_VIEJO ? "Toca" : "Si no se abre, toca"} ${ES_IPHONE ? "···" : "⋮"} arriba a la derecha → «Abrir en ${ES_IPHONE ? "el navegador" : "Chrome"}». Tu pedido pasa tal cual.</small>`;
+  /* @@UBIC-FALLA (12/12): si la ubicación falla, sale un cuadro grande (no un textito gris) con qué hacer
+     y el botón para abrir la página en Safari/Chrome (por si la abrieron desde WhatsApp, Instagram, etc.). */
+  const abrirBtn = IOS_VIEJO ? "" : `<button class="btn-acento ubic-btn abrir-nav" data-acc="abrir-navegador">🌐 Abrir en ${NAVEGADOR}</button>`;
+  const cajaFalla = (titulo, txt, conAbrir) => `<div class="ubic-falla" role="alert"><b>⚠️ ${titulo}</b><p>${txt}</p>
+      ${conAbrir ? abrirBtn + `<small>Tu pedido pasa tal cual. ${IOS_VIEJO ? "Toca" : "Si no se abre, toca"} ${ES_IPHONE ? "···" : "⋮"} arriba → «Abrir en ${ES_IPHONE ? "Safari" : "Chrome"}».</small>` : ""}</div>`;
   const emergencia = `<small class="ubic-estado emergencia">¿Nada funciona? <button type="button" data-acc="pedir-whatsapp" class="link-sin-ubic">Haz tu pedido por WhatsApp</button></small>`;
   let estado;
   if (ubicBuscando) estado = `<small class="ubic-estado">Si te sale un aviso, toca <b>«Permitir»</b>. Tarda unos segundos.</small>`;
   else if (lista) estado = `<small class="ubic-estado ok">✓ Ubicación lista · Delivery <b>${dinero(ubic.costo)}</b>${ubicTexto ? "<br>" + esc(ubicTexto) : ""}</small>
       ${ubic.precision > 120 ? `<small class="ubic-estado aviso">Salió aproximada (±${ubic.precision} m). Si puedes, sal a un lugar abierto y toca <b>Actualizar mi ubicación</b>.</small>` : ""}`;
   else if (gpsListo() && ubic.lejos) estado = `<small class="ubic-estado aviso">Estás a ${distTexto(ubic.km)}: fuera de nuestra zona de delivery.</small>${emergencia}`;
-  else if (ubicFallo && EN_APP) estado = ayudaApp(`${esc(NOMBRE_APP)} no dejó tomar tu ubicación. Ábrelo en ${IOS_VIEJO ? "el navegador" : NAVEGADOR} y ahí sí funciona.`) + emergencia;
-  else if (ubicFallo) estado = `<small class="ubic-estado aviso">${esc(ubicEstado)}</small>${emergencia}`;
-  else if (EN_APP) estado = ayudaApp(`Estás dentro de ${esc(NOMBRE_APP)}: ahí la ubicación a veces no funciona. Si no te sale, ábrelo en ${IOS_VIEJO ? "el navegador" : NAVEGADOR}.`);
+  else if (ubicFallo && EN_APP) estado = cajaFalla("No se pudo tomar tu ubicación", `Abriste la página desde ${esc(NOMBRE_APP)}, y ahí la ubicación no funciona. Toca el botón blanco para abrirla en ${NAVEGADOR}: ahí sí funciona.`, true) + emergencia;
+  else if (ubicFallo) estado = cajaFalla("No se pudo tomar tu ubicación", esc(ubicEstado) + `<br><br>¿Abriste el enlace desde WhatsApp u otra app? Toca el botón blanco para abrirla en ${NAVEGADOR}.`, true) + emergencia;
+  else if (EN_APP) estado = `<div class="ubic-falla suave"><b>Estás dentro de ${esc(NOMBRE_APP)}</b><p>Ahí la ubicación a veces no funciona. Si no te sale, ábrela en ${NAVEGADOR}.</p>${abrirBtn}</div>`;
   else estado = `<small class="ubic-estado">Tócalo y, cuando el teléfono pregunte, toca <b>«Permitir»</b>. Así sabemos el precio del delivery y llegamos sin perdernos.</small>`;
-  return `<div class="pp-paso" id="paso-ubic">${pasoCab(2, "Tu ubicación", lista)}
-      <button class="${lista ? "btn-borde" : "btn-acento"} ubic-btn" data-acc="ubicacion" style="height:54px;width:100%" ${ubicBuscando ? "disabled" : ""}>${ubicBuscando ? "⏳ Buscando tu ubicación…" : lista ? "📍 Actualizar mi ubicación" : "📍 Usar mi ubicación actual"}</button>
+  const abierto = datosListosF();
+  return `<div class="pp-paso ${abierto ? "" : "bloqueado"}" id="paso-ubic">${pasoCab(2, "Tu ubicación", lista)}
+      ${candado(1)}<div class="pp-cuerpo" ${abierto ? "" : "hidden"}>
+      <button class="${lista ? "btn-borde" : "btn-acento"} ubic-btn" data-acc="ubicacion" style="height:54px;width:100%" ${ubicBuscando ? "disabled" : ""}>${ubicBuscando ? "⏳ Buscando tu ubicación…" : lista ? "📍 Actualizar mi ubicación" : ubicFallo ? "🔄 Intentar de nuevo" : "📍 Usar mi ubicación actual"}</button>
       ${estado}
       ${lista ? `<div class="campo"><label for="f-ref">Indicaciones para el delivery (opcional)</label><input id="f-ref" type="text" placeholder="Ej.: portón gris, apto. 3B" value="${esc(datosGuardados.ref)}"></div>` : ""}
-    </div>`;
+    </div></div>`;
 }
 function bloquePago(n){
   const listoPago = pago === "Efectivo" || (pago === "Transferencia" && (NEGOCIO.comprobanteWhatsApp ? comprobanteWA : !!comprobanteFoto));
@@ -1491,24 +1534,37 @@ function bloquePago(n){
       <div class="campo"><label for="f-cambio">¿Con cuánto pagas? (para llevarte el cambio)</label><input id="f-cambio" type="text" inputmode="numeric" placeholder="${NEGOCIO.moneda} 2,000" value="${esc(datosGuardados.cambio)}"></div>`;
   else if (pago === "Transferencia" && !totalListo()) detalle = `<div class="total-pagar falta">📍 Primero pon tu ubicación (paso 2) para saber cuánto transferir.</div>`;
   else if (pago === "Transferencia") detalle = `<div class="bancos">
-      <div class="paso-bebe ${cuentaCopiada ? "hecho" : "activo"}"><span class="pp-sub">1</span><b>Copia la cuenta</b> y transfiere exactamente <b class="monto">${dinero(totalConDelivery())}</b></div>
+      ${NEGOCIO.comprobanteWhatsApp ? `<div class="paso-bebe ${cuentaCopiada ? "hecho" : "activo"}"><span class="pp-sub">1</span><b>Copia la cuenta</b> y transfiere exactamente <b class="monto">${dinero(totalConDelivery())}</b></div>`
+        : subCab("A", "Copia la cuenta", cuentaCopiada ? "hecho" : "activo", "Toca <b>Copiar</b> en el banco al que vas a transferir.")}
       ${NEGOCIO.bancos.map((b, i) => `<div class="banco${bancoSel === i ? " activa" : ""}" data-acc="banco" data-i="${i}" role="radio" aria-checked="${bancoSel === i}" tabindex="0">
         <span class="marca-sel"></span>
         <span class="datos"><b>${esc(b.banco)}</b><span>${esc(b.tipo)} · ${esc(b.numero)}</span><span>${esc(b.titular)}</span></span>
         <button class="copiar grande" data-acc="copiar" data-v="${esc(b.numero)}">🏦 Copiar</button>
       </div>`).join("")}
-      ${NEGOCIO.comprobanteWhatsApp ? pasoComprobanteWA() : `${cuentaCopiada && !comprobanteFoto ? `<div class="guia-banco">👉 Ahora ve a <b>tu banco</b>, transfiere <b>${dinero(totalConDelivery())}</b>, toma una <b>captura</b> y vuelve aquí. Tu pedido te espera 👇</div>` : ""}
-      <div class="paso-bebe ${comprobanteFoto ? "hecho" : cuentaCopiada ? "activo" : ""}"><span class="pp-sub">2</span><b>Sube la captura</b> de tu transferencia</div>
-      <label class="${comprobanteFoto ? "btn-borde" : "btn-acento"} subir-comp ${cuentaCopiada && !comprobanteFoto ? "brilla" : ""}">${comprobanteFoto ? "📸 Cambiar foto" : "📸 Ya pagué: subir foto del comprobante"}<input class="f-comp-foto" type="file" accept="image/*" hidden></label>
-      ${comprobanteEstado ? `<small class="ubic-estado aviso">${esc(comprobanteEstado)}</small>`
-        : comprobanteFoto ? `<div class="comp-listo"><img src="${comprobanteFoto}" alt="Comprobante"><span>✓ Comprobante listo. Ya puedes enviar tu pedido.</span></div>` : ""}`}
+      ${NEGOCIO.comprobanteWhatsApp ? pasoComprobanteWA() : pasosTransferencia()}
     </div>`;
-  return `<div class="pp-paso" id="paso-pago">${pasoCab(n, "¿Cómo vas a pagar?", listoPago)}
+  const abierto = datosListosF() && ubicListaF();
+  return `<div class="pp-paso ${abierto ? "" : "bloqueado"}" id="paso-pago" data-n="${n}" data-listo="${listoPago ? 1 : ""}">${pasoCab(n, "¿Cómo vas a pagar?", listoPago && abierto)}
+      ${candado(!datosListosF() ? 1 : 2)}<div class="pp-cuerpo" ${abierto ? "" : "hidden"}>
       <div class="opciones" role="radiogroup" aria-label="Método de pago">
         ${NEGOCIO.pagos.map(o => `<button class="opcion${pago === o ? " activa" : ""}" role="radio" aria-checked="${pago === o}" data-acc="pago" data-v="${o}">${o}</button>`).join("")}
       </div>
       ${detalle}
-    </div>`;
+    </div></div>`;
+}
+/* @@PASOS-TRANSFERENCIA (12/12): A copiar la cuenta → B transferir en tu banco → C subir la captura.
+   La C no se abre hasta copiar la cuenta. Sin la foto no se puede enviar el pedido. */
+function subCab(letra, titulo, estado, ayuda){
+  return `<div class="sub-paso ${estado}"><span class="sub-num">${estado === "hecho" ? "✓" : estado === "bloq" ? "🔒" : letra}</span><div><b>${titulo}</b>${ayuda ? `<small>${ayuda}</small>` : ""}</div></div>`;
+}
+function pasosTransferencia(){
+  const monto = dinero(totalConDelivery()), b = NEGOCIO.bancos[bancoSel] || {};
+  const bEstado = comprobanteFoto ? "hecho" : cuentaCopiada ? "activo" : "bloq";
+  return `${subCab("B", "Transfiere en tu banco", bEstado, cuentaCopiada ? `Abre la app de tu banco y transfiere <b class="monto">${monto}</b>${b.banco ? ` a <b>${esc(b.banco)}</b>` : ""}. Después toma una <b>captura de pantalla</b>.` : "Primero haz el paso A.")}
+      ${subCab("C", "Sube la captura aquí", comprobanteFoto ? "hecho" : cuentaCopiada ? "activo" : "bloq", cuentaCopiada ? "" : "Se abre cuando copies la cuenta.")}
+      ${cuentaCopiada || comprobanteFoto ? `<label class="${comprobanteFoto ? "btn-borde" : "btn-acento"} subir-comp ${cuentaCopiada && !comprobanteFoto ? "brilla" : ""}">${comprobanteFoto ? "📸 Cambiar foto" : "📸 Subir la captura de mi transferencia"}<input class="f-comp-foto" type="file" accept="image/*" hidden></label>` : ""}
+      ${comprobanteEstado ? `<small class="ubic-estado aviso">${esc(comprobanteEstado)}</small>`
+        : comprobanteFoto ? `<div class="comp-listo"><img src="${comprobanteFoto}" alt="Comprobante"><span>✓ Captura lista. Ya puedes enviar tu pedido. Lo preparamos cuando confirmemos tu pago.</span></div>` : ""}`;
 }
 function htmlDatos(){
   const d = datosGuardados;
@@ -1520,6 +1576,10 @@ function htmlDatos(){
       ${cerradoHoy() ? `<div class="aviso-cerrado">${esc(textoCierre())} Por hoy no estamos recibiendo pedidos.</div>` : ""}
       ${!cerradoHoy() && estaAbierto() && enBreak() ? `<div class="aviso-cerrado">${esc(textoBreak())}</div>` : ""}
       ${!cerradoHoy() && !aceptaPedidos() ? `<div class="aviso-cerrado">${esc(textoNoPedidos())}</div>` : ""}
+      ${NEGOCIO.delivery && !mesaQR ? `<div class="elige-modo" role="radiogroup" aria-label="¿Cómo lo quieres?">
+        <button class="${modo === "delivery" ? "activa" : ""}" data-acc="elegir-modo" data-v="delivery" role="radio" aria-checked="${modo === "delivery"}"><span>🛵</span><b>Delivery</b><small>Te lo llevamos</small></button>
+        <button class="${modo === "llevar" ? "activa" : ""}" data-acc="elegir-modo" data-v="llevar" role="radio" aria-checked="${modo === "llevar"}"><span>🛍️</span><b>Paso a buscarlo</b><small>Al local</small></button>
+      </div>` : ""}
       <div class="pp-paso" id="paso-datos">${pasoCab(1, "Tus datos", datosListos)}
         <div class="campo"><label for="f-nombre">Nombre y apellido</label><input id="f-nombre" type="text" placeholder="Tu nombre completo" value="${esc(d.nombre)}" autocomplete="name"></div>
         <div class="campo"><label for="f-tel">Teléfono / WhatsApp</label><input id="f-tel" type="tel" inputmode="numeric" placeholder="8090000000" value="${esc(soloTel(d.tel))}" autocomplete="tel"></div>
@@ -1765,6 +1825,7 @@ function clicCarrito(e){
     case "copiar": e.stopPropagation(); copiarTexto(b.dataset.v); cuentaCopiada = true; { const i = +((b.closest("[data-i]") || {}).dataset || {}).i; if (!isNaN(i)) bancoSel = i; } leerDatos(raiz); guardarCheckout(); actualizarCarrito(); break;
     case "banco": leerDatos(raiz); bancoSel = i; actualizarCarrito(); break;
     case "ubicacion": leerDatos(raiz); pedirUbicacion(); break;
+    case "elegir-modo": leerDatos(raiz); modo = b.dataset.v; try { sessionStorage.setItem("modo-" + NEGOCIO.nombre, modo); } catch(e) {} $("#modo-texto").textContent = TEXTO_MODO[modo]; limpiarError(); actualizarCarrito(); setTimeout(guardarCheckout, 0); break;   // @@SIN-INICIO
     case "abrir-navegador": leerDatos(raiz); location.href = enlaceNavegador(); break;
     case "pedir-whatsapp": leerDatos(raiz); porWhatsApp = true; enviarPedido(raiz).finally(() => { porWhatsApp = false; }); break;   // @@EMERGENCIA-WHATSAPP
     case "enviar": enviarPedido(raiz); break;   // (async: guarda en Firebase y luego abre WhatsApp)
@@ -1776,7 +1837,7 @@ function clicCarrito(e){
 $("#carrito-lateral").addEventListener("click", clicCarrito);
 // Teléfono: solo números y máximo 10 (849 884 6470). Si pegan +1 o 1 delante, se quita.
 function soloTel(t){ let n = String(t || "").replace(/\D/g, ""); if (n.length === 11 && n[0] === "1") n = n.slice(1); return n.slice(0, 10); }
-function escribirDatos(e){ if (e.target.id === "f-tel") { const n = soloTel(e.target.value); if (n !== e.target.value) e.target.value = n; } if (e.target.closest("#f-nombre,#f-tel,#f-cambio,#f-mesa,#f-dir,#f-ref,#f-comprobante,#f-notas")) { leerDatos(e.currentTarget); const fl = e.currentTarget.querySelector("#falta-lista"); if (fl) fl.outerHTML = faltaHTML(); const te = e.currentTarget.querySelector(".txt-enviar"); if (te) te.textContent = textoEnviar(); clearTimeout(window.__gc); window.__gc = setTimeout(guardarCheckout, 400); } }
+function escribirDatos(e){ if (e.target.id === "f-tel") { const n = soloTel(e.target.value); if (n !== e.target.value) e.target.value = n; } if (e.target.closest("#f-nombre,#f-tel,#f-cambio,#f-mesa,#f-dir,#f-ref,#f-comprobante,#f-notas")) { leerDatos(e.currentTarget); const fl = e.currentTarget.querySelector("#falta-lista"); if (fl) fl.outerHTML = faltaHTML(); const te = e.currentTarget.querySelector(".txt-enviar"); if (te) te.textContent = textoEnviar(); aplicarCandados(e.currentTarget); clearTimeout(window.__gc); window.__gc = setTimeout(guardarCheckout, 400); } }
 ["#carrito-lateral","#carrito-movil"].forEach(s => { $(s).addEventListener("input", escribirDatos); $(s).addEventListener("change", escribirDatos); });
 document.addEventListener("change", e => {   // @@ZONAS: eligió su sector
   if (e.target.id !== "f-zona") return;
@@ -1897,6 +1958,9 @@ try { modo = sessionStorage.getItem("modo-" + NEGOCIO.nombre); } catch(e) {}
 const TEXTO_MODO = { llevar:"Para recoger · Pasa a buscarlo", local:"Comer aquí · Te lo servimos en tu mesa", delivery:"Delivery · Te lo llevamos a tu casa" };
 const NOMBRE_MODO = { llevar:"Para recoger", local:"Comer aquí", delivery:"Delivery" };
 if (modo === "delivery" && !NEGOCIO.delivery) modo = null;
+/* @@SIN-INICIO (12/12, pedido del dueño): ya no sale la pantalla de "¿Para recoger o delivery?" ni el cuadro "Cambiar".
+   La página entra directo en Delivery y el cliente lo cambia dentro de "Terminar pedido" (Delivery / Paso a buscarlo). */
+if (!modo) modo = NEGOCIO.delivery ? "delivery" : "llevar";
 
 /* QR por mesa: el enlace ...index.html?mesa=5 ya sabe que es la mesa 5 */
 const mesaQR = (new URLSearchParams(location.search).get("mesa") || "").replace(/[^0-9A-Za-z-]/g, "").slice(0, 6);
@@ -2082,7 +2146,7 @@ if (checkoutGuardado && carrito.length && !vieneDeApp) {   // @@NO-PIERDE-NADA: 
   if (x.d && typeof x.d === "object") ["nombre", "tel", "ref", "notas", "cambio"].forEach(k => { if (typeof x.d[k] === "string" && x.d[k]) datosGuardados[k] = x.d[k]; });
 }
 mostrarSplash(1300, () => {
-  if (!modo) mostrarLobby(); else irACategoriaDeLaPortada();
+  irACategoriaDeLaPortada();   // @@SIN-INICIO: nunca se muestra el lobby
   if (checkoutGuardado && carrito.length && modo && !vieneDeApp) {
     vistaCarrito = "datos";
     if (!window.matchMedia("(min-width: 900px)").matches) abrirCarritoMovil(); else actualizarCarrito();
