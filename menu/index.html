@@ -467,6 +467,10 @@ a.pie-dato:hover{border-color:var(--acento)}
 .ubic-falla{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#2A0E10;border:2px solid #E3121B;color:#fff}
 .ubic-falla b{font-size:17px}.ubic-falla p{margin:0;font-size:15px;line-height:1.45;color:#F4DCDC}.ubic-falla small{font-size:13px;color:#D9BDBD}
 .ubic-falla .abrir-nav{margin-top:2px}
+.ubic-falla ol{margin:0;padding-left:20px;font-size:15px;line-height:1.5;color:#F4DCDC}.ubic-falla ol li{margin:3px 0}
+.ubic-falla .otra-vez{background:#E3121B;color:#fff;font-weight:800;padding:8px 10px;border-radius:10px;animation:sacude .45s}
+@keyframes sacude{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.ubic-falla .otra-vez{animation:none}}
 .ubic-falla.suave{background:#1C1C20;border:1.5px solid #5A4A14}.ubic-falla.suave p{color:#E8E0C8}
 .bancos .paso-pago b{display:inline;font-family:inherit;font-size:inherit;color:#fff}.bancos .paso-pago b.monto{font-size:19px;color:#FF4D55}
 /* @@PAGO-BEBE */
@@ -1193,6 +1197,16 @@ function abrirWhatsApp(numero, texto){
   if (w.target) { const v = window.open(w.href, "_blank"); if (v) return; }
   window.location.href = w.href;
 }
+function cajaBloqueada(){   // @@UBIC-BLOQUEADA
+  const pasos = ES_IPHONE
+    ? `<ol><li>Toca <b>«aA»</b>, al lado de la dirección de la página.</li><li>Toca <b>«Configuración del sitio web»</b> → <b>Ubicación</b> → <b>«Permitir»</b>.</li><li>Vuelve aquí y toca <b>«Intentar de nuevo»</b>.</li></ol>
+       <small>¿No te sale? Ajustes del iPhone → Privacidad y seguridad → Localización (encendida) → Sitios web de Safari → «Mientras se usa».</small>`
+    : `<ol><li>Arriba, toca el ícono que está <b>a la izquierda de la dirección</b> de la página (⚙️ o 🔒).</li><li>Toca <b>«Permisos»</b> → <b>Ubicación</b> → <b>«Permitir»</b>.</li><li>Vuelve aquí y toca <b>«Intentar de nuevo»</b>.</li></ol>
+       <small>¿No te sale? ⋮ arriba a la derecha → Configuración → Configuración de sitios → Ubicación → jireh-sushi.pages.dev → Permitir.</small>`;
+  return `<div class="ubic-falla" role="alert"><b>🔒 La ubicación está bloqueada para esta página</b>
+    <p>Se tocó «No permitir», y ahora el teléfono no vuelve a preguntar. Desbloquéala así:</p>${pasos}
+    ${intentosBloq > 1 ? `<p class="otra-vez">Todavía está bloqueada. Haz los pasos de arriba y vuelve a tocar «Intentar de nuevo».</p>` : ""}</div>`;
+}
 function ayudaUbicacion(err){
   if (EN_APP) return `${NOMBRE_APP} no dejó usar tu ubicación.`;
   if (ES_IPHONE) return err && err.code === 1
@@ -1242,6 +1256,18 @@ async function nombreDelPunto(p){
     return [pr.street ? pr.street + (pr.housenumber ? " #" + pr.housenumber : "") : pr.name, pr.district || pr.locality, pr.city].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
   } catch(e) { return ""; }
 }
+/* @@UBIC-BLOQUEADA (13/12): si el cliente tocó "No permitir", el navegador ya no vuelve a preguntar y cada intento falla al instante.
+   Entonces se explica cómo desbloquearla (no sirve abrir en Chrome/Safari: es el mismo navegador) y, si la desbloquea, se toma sola. */
+let ubicBloqueada = false, intentosBloq = 0;
+try {
+  navigator.permissions && navigator.permissions.query({ name: "geolocation" }).then(st => {
+    st.onchange = () => {
+      if (st.state === "denied" || !ubicBloqueada) return;
+      ubicBloqueada = false; ubicFallo = false; intentosBloq = 0;
+      if (st.state === "granted" && modo === "delivery" && !gpsListo()) pedirUbicacion(); else actualizarCarrito();
+    };
+  }).catch(() => {});
+} catch(e) {}
 let ubicBuscando = false;   // @@NO-SE-TRANCA: mientras busca, el botón queda en "Buscando…" y otro toque no vuelve a empezar la espera
 function pedirUbicacion(){
   if (ubicBuscando) return;
@@ -1267,7 +1293,7 @@ function pedirUbicacion(){
     if (mejor || vieja) { tomarPrimera = true; return terminar(); }
     if (err && err.code === 3) return;   // tiempo agotado de una lectura: sigue esperando hasta el límite
     listo = true; ubicBuscando = false; if (vigia !== null) navigator.geolocation.clearWatch(vigia); clearTimeout(reloj); clearTimeout(limite);
-    ubicFallo = true;
+    ubicFallo = true; ubicBloqueada = !!(err && err.code === 1); if (ubicBloqueada) intentosBloq++;   // @@UBIC-BLOQUEADA
     ubicEstado = ayudaUbicacion(err);
     actualizarCarrito();
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
@@ -1515,6 +1541,7 @@ function bloqueUbicacion(){
   else if (lista) estado = `<small class="ubic-estado ok">✓ Ubicación lista · Delivery <b>${dinero(ubic.costo)}</b>${ubicTexto ? "<br>" + esc(ubicTexto) : ""}</small>
       ${ubic.precision > 120 ? `<small class="ubic-estado aviso">Salió aproximada (±${ubic.precision} m). Si puedes, sal a un lugar abierto y toca <b>Actualizar mi ubicación</b>.</small>` : ""}`;
   else if (gpsListo() && ubic.lejos) estado = `<small class="ubic-estado aviso">Estás a ${distTexto(ubic.km)}: fuera de nuestra zona de delivery.</small>${emergencia}`;
+  else if (ubicFallo && ubicBloqueada && !EN_APP) estado = cajaBloqueada() + emergencia;   // @@UBIC-BLOQUEADA
   else if (ubicFallo && EN_APP) estado = cajaFalla("No se pudo tomar tu ubicación", `Abriste la página desde ${esc(NOMBRE_APP)}, y ahí la ubicación no funciona. Toca el botón blanco para abrirla en ${NAVEGADOR}: ahí sí funciona.`, true) + emergencia;
   else if (ubicFallo) estado = cajaFalla("No se pudo tomar tu ubicación", esc(ubicEstado) + `<br><br>¿Abriste el enlace desde WhatsApp u otra app? Toca el botón blanco para abrirla en ${NAVEGADOR}.`, true) + emergencia;
   else if (EN_APP) estado = `<div class="ubic-falla suave"><b>Estás dentro de ${esc(NOMBRE_APP)}</b><p>Ahí la ubicación a veces no funciona. Si no te sale, ábrela en ${NAVEGADOR}.</p>${abrirBtn}</div>`;
